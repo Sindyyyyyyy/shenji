@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM多智能体电费审计系统 用户手册</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f9;
+        }
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1, h2, h3 {
+            color: #0056b3;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 10px;
+            margin-top: 25px;
+        }
+        h1 {
+            border-bottom: 3px solid #0056b3;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        code {
+            background-color: #eee;
+            padding: 2px 4px;
+            border-radius: 4px;
+            font-family: Consolas, monospace;
+        }
+        pre {
+            background-color: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-family: Consolas, monospace;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+            color: #333;
+        }
+        .note {
+            background-color: #e6f7ff;
+            border-left: 5px solid #3399ff;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 4px;
+        }
+        .warning {
+            background-color: #fff0f6;
+            border-left: 5px solid #ff4d4f;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 4px;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 15px;
+            }
+            table, thead, tbody, th, td, tr {
+                display: block;
+            }
+            thead tr {
+                position: absolute;
+                top: -9999px;
+                left: -9999px;
+            }
+            tr {
+                border: 1px solid #ccc;
+                margin-bottom: 10px;
+            }
+            td {
+                border: none;
+                border-bottom: 1px solid #eee;
+                position: relative;
+                padding-left: 50%;
+                text-align: right;
+            }
+            td:before {
+                content: attr(data-label);
+                position: absolute;
+                left: 0;
+                width: 45%;
+                padding-left: 10px;
+                font-weight: bold;
+                text-align: left;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>LLM多智能体电费审计系统 用户手册</h1>
+
+    <div class="note">
+        <p><strong>系统摘要：</strong> 本系统包含两个子系统：<strong>主审计系统</strong>（端口 5000）和<strong>规则演进引擎</strong>（端口 5001）。主审计系统是一个基于 Flask Web 架构的多智能体电费审计平台，面向电力审计人员和财务合规团队，通过 LLM 驱动的智能体协作与增强型规则引擎，自动比对客户的电费明细、用户档案和庞大的政策知识库。系统核心功能包括<strong>政策智能筛选</strong>、<strong>单月审计</strong>、<strong>跨月一致性校验</strong>、<strong>自我纠错循环</strong>、<strong>客户画像生成</strong>以及 <strong>🆕 异常检测深度诊断 (V6.7)</strong>。规则演进引擎是一个独立部署的智能规则生成服务，利用 LLM 自动化规则开发流程。所有操作均通过浏览器前端界面进行。</p>
+    </div>
+    
+    <div style="background-color: #fff3cd; border-left: 5px solid #ffc107; padding: 15px; margin: 20px 0; border-radius: 5px;">
+        <p><strong>🆕 规则演进引擎：</strong> 规则演进引擎是一个<strong>独立部署</strong>的服务（端口 5001），专门用于开发新的审计规则。它提供5阶段交互式工作流程：</p>
+        <ul>
+            <li><strong>步骤1</strong>：上传新的电价政策文件（.md 格式）</li>
+            <li><strong>步骤2</strong>：AI 自动分析政策，识别审计要点</li>
+            <li><strong>步骤3</strong>：与 AI 讨论规则设计细节</li>
+            <li><strong>步骤4</strong>：AI 生成代码并自动测试（最多5次自我修正）</li>
+            <li><strong>步骤5</strong>：审核确认后下载规则文件</li>
+        </ul>
+        <p><strong>启动方式：</strong> <code>python rule_evolver_engine/web_app.py</code>，然后访问 http://127.0.0.1:5001</p>
+        <p><strong>详细说明：</strong> 请参考 <code>rule_evolver_engine/DEPLOYMENT.md</code></p>
+    </div>
+
+    <div class="warning">
+        <p><strong>Cline AI 开发者注意：</strong> 如果您是使用 Cline 或其他 AI 编程助手进行开发，请务必先阅读项目根目录下的 <code>agents.md</code> 文件，了解核心架构和 Prompt 解析约束。</p>
+    </div>
+
+    <h2>1. 快速入门指南 (Quick Start Guide)</h2>
+
+    <h3>1.1 步骤一：环境与依赖安装</h3>
+    
+    <h4>方式 A：一键环境配置（推荐）</h4>
+    <p>项目根目录下提供了 <code>setup.bat</code> 脚本，双击运行即可自动：</p>
+    <ul>
+        <li>检测 Python 环境</li>
+        <li>创建虚拟环境 (.venv)</li>
+        <li>安装所有依赖项（包括 playwright、Flask、openai等）</li>
+        <li><strong>自动安装浏览器内核</strong>（用于 PDF 导出）</li>
+    </ul>
+    
+    <h4>方式 B：手动安装</h4>
+    <p>确保您的计算机已安装 Python 环境，并执行以下命令安装所需的库：</p>
+    <pre>pip install -r requirement.txt
+playwright install chromium</pre>
+
+    <h3>1.2 步骤二：配置 API 密钥</h3>
+    <p>系统使用 <code>config.ini</code> 文件来读取 LLM 服务的配置。您必须在操作系统中设置 API 密钥的环境变量。</p>
+    <div class="warning">
+        <p><strong>重要提示：</strong> 系统支持多 API 配置（如 <code>[LLM_API]</code>, <code>[LLM_API_1]</code> 等）以实现故障切换。请根据 <code>config.ini</code> 中 <code>LLM_API_KEY_ENV_VAR</code> 字段的定义，设置相应的环境变量。</p>
+    </div>
+    <ol>
+        <li><strong>确定环境变量名：</strong> 打开 <code>config.ini</code> 文件，查看 <code>[LLM_API]</code> 部分的 <code>LLM_API_KEY_ENV_VAR</code> 字段。</li>
+        <li><strong>设置环境变量：</strong> 将您的 LLM API 密钥设置为上述确定的环境变量名。</li>
+        <li><strong>重启终端：</strong> 设置环境变量后，必须<strong>重启</strong>您运行 Python 程序的终端，以确保新的变量被加载。</li>
+    </ol>
+
+    <h3>1.3 步骤三：数据准备</h3>
+    <p>在启动系统前，请确保您的知识库和输入数据已按照规范放置在正确的目录下。<strong>详见第 3 节《数据准备规范》</strong>。</p>
+
+    <h3>1.4 步骤四：启动系统</h3>
+    <p>在项目根目录下，运行 <code>app.py</code> 文件以启动 Web 服务：</p>
+    <pre>python app.py</pre>
+    <p>服务启动后，在浏览器中访问 <a href="http://127.0.0.1:5000">http://127.0.0.1:5000</a> 即可进入控制面板。</p>
+
+    <h2>2. 系统操作手册 (System Operation Manual)</h2>
+
+    <h3>2.1 控制面板概览</h3>
+    <p>控制面板分为五个主要区域：</p>
+    <table>
+        <thead>
+            <tr>
+                <th>区域</th>
+                <th>描述</th>
+                <th>对应功能</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td data-label="区域"><strong>审计控制台</strong></td>
+                <td data-label="描述">启动各种审计任务，包括批量审计、单月审计、画像生成和总结报告。</td>
+                <td data-label="对应功能">任务编排 (<code>main_auditor.py</code>)</td>
+            </tr>
+            <tr>
+                <td data-label="区域"><strong>规则引擎管理</strong></td>
+                <td data-label="描述">可视化管理动态审计规则，支持自然语言描述与 Python 脚本的实时编辑。</td>
+                <td data-label="对应功能">动态规则维护 (<code>dynamic_rules.json</code>)</td>
+            </tr>
+            <tr>
+                <td data-label="区域"><strong>智能体工作状态</strong></td>
+                <td data-label="描述">实时显示四个核心智能体的状态（待命、正在执行、已完成）。</td>
+                <td data-label="对应功能">状态监控</td>
+            </tr>
+            <tr>
+                <td data-label="区域"><strong>详细日志输出</strong></td>
+                <td data-label="描述">记录系统运行的详细过程、警告和错误信息。</td>
+                <td data-label="对应功能">状态监控</td>
+            </tr>
+            <tr>
+                <td data-label="区域"><strong>知识库/提示词/系统设置</strong></td>
+                <td data-label="描述">配置和维护系统的核心数据和逻辑。</td>
+                <td data-label="对应功能">系统配置与维护</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>2.2 规则引擎管理</h3>
+    <p>在“规则引擎管理”界面，人类专家可以方便地维护审计逻辑：</p>
+    <ul>
+        <li><strong>自然语言描述</strong>：使用专业规范的语言描述审计规则，方便非技术人员理解。</li>
+        <li><strong>Python 脚本逻辑</strong>：直接编辑规则对应的核心代码块，修改后立即生效。</li>
+        <li><strong>优先级管理</strong>：通过调整优先级数字，控制规则的执行顺序。</li>
+    </ul>
+
+    <h3>2.3 知识库管理</h3>
+    <p>在“知识库管理”界面，您可以上传新文件、删除文件，并配置每个知识库文件的元数据，以指导 <code>KBFilterAgent</code> 的行为。</p>
+
+    <h4>文件用途 (Usage Tier)</h4>
+    <table>
+        <thead>
+            <tr>
+                <th>用途 (Usage Tier)</th>
+                <th>说明</th>
+                <th>智能体行为</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td data-label="用途"><strong>必选 (Mandatory)</strong></td>
+                <td data-label="说明">审计的基础文件，强制传入。</td>
+                <td data-label="智能体行为"><code>KBFilterAgent</code> 强制选中。</td>
+            </tr>
+            <tr>
+                <td data-label="用途"><strong>选用 (Optional)</strong></td>
+                <td data-label="说明">是否适用需要 LLM 根据客户类型、月份等信息智能判断。</td>
+                <td data-label="智能体行为"><code>KBFilterAgent</code> (LLM) 智能筛选。</td>
+            </tr>
+            <tr>
+                <td data-label="用途"><strong>禁用 (Disabled)</strong></td>
+                <td data-label="说明">该文件暂时不用于审计。</td>
+                <td data-label="智能体行为">不传入任何智能体。</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h4>政策选择器输入 (is_selector_input)</h4>
+    <p>勾选此项的文件（例如 <code>客户脱敏.csv</code>）将作为<strong>辅助数据</strong>提供给 <code>KBFilterAgent</code>，帮助其判断客户类型和筛选政策，而不是作为政策本身被审计智能体直接引用。</p>
+
+    <h3>2.4 提示词管理</h3>
+    <p>此界面允许您修改各个智能体的系统级 Prompt 模板。</p>
+    <div class="warning">
+        <p><strong>警告：</strong> 修改 <code>AUDIT_USER_TASK</code> 模板时，其内部定义的 Markdown 结构（如 <code>## 客户信息</code>、<code>| 字段 | 值 |</code> 等）必须严格保持，否则报告解析器（<code>_parse_markdown_report_to_json</code>）将无法工作，导致审计失败。</p>
+    </div>
+
+    <h3>2.5 系统设置</h3>
+    <p>此界面控制系统的自我纠错机制，对应 <code>config.ini</code> 中的 <code>[AUDIT_SETTINGS]</code> 部分：</p>
+    <table>
+        <thead>
+            <tr>
+                <th>设置项</th>
+                <th>智能体</th>
+                <th>说明</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td data-label="设置项"><strong>启用复审智能体</strong></td>
+                <td data-label="智能体"><code>ReviewAgent</code></td>
+                <td data-label="说明">启用后，当初审发现问题时，系统将启动复审，尝试推翻或确认该发现，提高单次审计的准确性。</td>
+            </tr>
+            <tr>
+                <td data-label="设置项"><strong>启用跨月一致性检测</strong></td>
+                <td data-label="智能体"><code>ConsistencyAgent</code></td>
+                <td data-label="说明">启用后，系统将启动多轮次自我纠错循环。<code>ConsistencyAgent</code> 检查历史报告一致性，并标记需要重审的目标。</td>
+            </tr>
+            <tr>
+                <td data-label="设置项"><strong>最大审计轮次</strong></td>
+                <td data-label="智能体">N/A</td>
+                <td data-label="说明">限制自我纠错循环的最大次数，防止无限循环。</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>2.6 启动审计任务：按钮功能详解</h3>
+    <p>审计控制台提供了多种任务启动方式，以满足批量处理、单项检查和报告生成的不同需求。</p>
+
+    <h4>任务一：批量审计与自我纠错 (Batch Audit)</h4>
+    <table>
+        <thead>
+            <tr>
+                <th>按钮/操作</th>
+                <th>功能描述</th>
+                <th>对应后端方法</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td data-label="按钮/操作"><strong>启动完整审计流程</strong></td>
+                <td data-label="功能描述">
+                    启动完整的审计和自我纠错循环。系统将遍历 <code>input_data</code> 目录下所有客户和月份，进行初审、画像生成、跨月一致性校验，并对发现矛盾的目标进行多轮重审（如果系统设置中启用了相关功能）。
+                </td>
+                <td data-label="对应后端方法"><code>run_batch_audit_loop</code></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h4>任务二：单项审计与报告生成</h4>
+    <table>
+        <thead>
+            <tr>
+                <th>按钮/操作</th>
+                <th>功能描述</th>
+                <th>对应后端方法</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td data-label="按钮/操作"><strong>执行月度审计</strong></td>
+                <td data-label="功能描述">
+                    对选定的<strong>单个客户</strong>和<strong>单个月份</strong>执行一次独立的审计。此操作不涉及跨月一致性校验或自我纠错循环，结果将保存为 R1 报告。
+                </td>
+                <td data-label="对应后端方法"><code>run_single_audit</code></td>
+            </tr>
+            <tr>
+                <td data-label="按钮/操作"><strong>生成客户画像</strong></td>
+                <td data-label="功能描述">
+                    收集该客户所有已存在的月度审计报告，并调用 LLM 生成一份汇总的客户画像报告（包含历史总结、风险分析和优化建议）。
+                </td>
+                <td data-label="对应后端方法"><code>run_customer_profile</code></td>
+            </tr>
+            <tr>
+                <td data-label="按钮/操作"><strong>补充未审计月份 (复选框)</strong></td>
+                <td data-label="功能描述">
+                    在点击“生成客户画像”时，如果勾选此项，系统将首先对该客户所有缺失月度的报告执行一次单月审计，确保画像报告基于最完整的数据集。
+                </td>
+                <td data-label="对应后端方法"><code>run_customer_profile</code> (内部逻辑)</td>
+            </tr>
+            <tr>
+                <td data-label="按钮/操作"><strong>生成系统总结报告</strong></td>
+                <td data-label="功能描述">
+                    汇总所有已生成的客户画像报告，生成一份面向管理层的系统级总结报告，分析普遍存在的系统性问题和政策偏差。
+                </td>
+                <td data-label="对应后端方法"><code>run_system_summary</code></td>
+            </tr>
+            <tr>
+                <td data-label="按钮/操作"><strong>查看上一次审计导航报告</strong></td>
+                <td data-label="功能描述">
+                    打开上一次完整审计流程结束后生成的 <code>navigation_report.html</code> 文件，作为访问所有报告的中心入口。
+                </td>
+                <td data-label="对应后端方法"><code>serve_navigation_report</code></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>2.7 报告输出与导航</h3>
+    <p>所有报告均通过 Flask 路由动态渲染。审计完成后，点击 <strong>"查看上一次审计导航报告"</strong> 按钮即可访问报告中心。</p>
+
+    <h3>2.8 报告导出功能</h3>
+    <p>系统支持将所有报告导出为独立的 HTML、Word 或 **高保真 PDF** 文档，方便离线查看和分享。</p>
+    
+    <div class="note">
+        <p><strong>统一导出入口：</strong> 为了简化操作，系统已精简了主界面的导出按钮。请统一在<strong>导航报告页面</strong>中，点击每个报告链接旁边的"导出 HTML"、"导出 Word" 或 "导出 PDF" 按钮进行下载。</p>
+    </div>
+
+    <h4>导出报告特色</h4>
+    <ul>
+        <li><strong>专业格式</strong>：全文（含表格）统一使用<strong>仿宋_GB2312</strong>字体，符合审计公文规范。</li>
+        <li><strong>高保真 PDF</strong>：异常检测报告支持一键导出为 PDF，采用“一户一页”幻灯片式排版，确保所有证据链（雷达图、曲线图）完整呈现。</li>
+        <li><strong>核心问题汇总表</strong>：系统总结报告开头包含一张清晰的问题汇总表，快速定位风险。</li>
+    </ul>
+
+    <h3>2.9 🆕 数据整理工具</h3>
+    <p>系统提供 <code>convert_excel_to_csv.py</code> 工具，用于自动整理新获取的电费数据：</p>
+
+    <h4>支持的数据格式</h4>
+    <ul>
+        <li><strong>Excel文件</strong>：电费数据.xlsx、抄表信息.xlsx</li>
+        <li><strong>Word文件</strong>：复核单.doc（包含峰平谷电量信息）</li>
+        <li><strong>输出格式</strong>：标准CSV格式，符合系统26字段规范</li>
+    </ul>
+
+    <h4>使用步骤</h4>
+    <ol>
+        <li><strong>准备数据</strong>：将新数据放在项目根目录，如 <code>20260122原始数据/</code></li>
+        <li><strong>运行工具</strong>：<code>python convert_excel_to_csv.py</code></li>
+        <li><strong>查看结果</strong>：系统自动创建 <code>2025客户1-9/</code> 目录结构</li>
+    </ol>
+
+    <div class="note">
+        <p><strong>数据整理特色：</strong></p>
+        <ul>
+            <li>✅ 智能DOC解析：自动从Word复核单提取峰平谷电量</li>
+            <li>✅ 跨格式融合：Excel电费数据 + Word用电量 → 完整CSV</li>
+            <li>✅ 批量处理：支持多客户、多月份一次性整理</li>
+        </ul>
+    </div>
+
+    <h3>2.10 🆕 异常检测深度诊断 (V6.8)</h3>
+    <p>系统提供了强大的异常检测可视化工具，帮助审计人员快速识别并穿透异常用电行为：</p>
+
+    <h4>核心可视化组件</h4>
+    <ul>
+        <li><strong>全量置信度分布图</strong>：在报告首屏展示所有客户的异常得分，红色大点突出标记核心异常。</li>
+        <li><strong>8维度偏离雷达图</strong>：直观展示客户在年度负荷、波动率、季节性、峰谷比、单价等维度的偏离程度。</li>
+        <li><strong>年度负荷曲线对比</strong>：叠加同类用户波动范围（P25-P75）阴影，提供统计学证据。</li>
+        <li><strong>三版本 PDF 导出</strong>：提供标准版、专业版和详细审计版三个PDF生成器，满足不同场景需求。</li>
+    </ul>
+
+    <h4>操作指引</h4>
+    <ol>
+        <li><strong>运行检测</strong>：在控制台执行 <code>python comprehensive_visualizer.py</code>。</li>
+        <li><strong>查看HTML报告</strong>：打开生成的 <code>anomaly_comprehensive_report.html</code>。</li>
+        <li><strong>生成PDF报告</strong>：
+            <ul>
+                <li><strong>标准版</strong>（快速预览）：<code>python pdf_generator.py</code> - A4横向，6.5pt字体，文件约0.36MB，适合电子阅读</li>
+                <li><strong>专业版</strong>（数据分析）：<code>python pdf_generator_v2.py</code> - 16x11英寸横向，10.5pt标准字体，显示全年12个月数据，文件约0.5-0.6MB，适合宽幅打印</li>
+                <li><strong>详细审计版</strong>（⭐推荐归档）：<code>python pdf_generator_v3_detailed.py</code> - A4纵向，10pt专业字体，包含详细目录、审计说明和核查清单，28页完整报告，文件约0.45MB，适合审计归档和正式报告</li>
+            </ul>
+        </li>
+        <li><strong>高级运行</strong>：执行 <code>python comprehensive_visualizer.py --no-cache</code> 可强制重新运行检测逻辑。</li>
+        <li><strong>深度穿透</strong>：在"第四部分：深度诊断清单"中查看每个异常客户的完整证据链。</li>
+    </ol>
+
+    <div class="note">
+        <p><strong>PDF版本选择建议：</strong></p>
+        <table>
+            <thead>
+                <tr>
+                    <th>版本</th>
+                    <th>适用场景</th>
+                    <th>特点</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td data-label="版本"><strong>标准版 (V1)</strong></td>
+                    <td data-label="适用场景">电子阅读、快速预览</td>
+                    <td data-label="特点">A4横向，6.5pt紧凑布局，文件小（0.36MB）</td>
+                </tr>
+                <tr>
+                    <td data-label="版本"><strong>专业版 (V2)</strong></td>
+                    <td data-label="适用场景">数据分析、宽幅打印</td>
+                    <td data-label="特点">16x11英寸横向，10.5pt标准字体，显示全年12个月（0.5-0.6MB）</td>
+                </tr>
+                <tr>
+                    <td data-label="版本"><strong>详细审计版 (V3)</strong> ⭐推荐归档</td>
+                    <td data-label="适用场景">审计归档、正式报告、打印装订</td>
+                    <td data-label="特点">A4纵向，10pt专业字体，含详细目录+审计说明+核查清单（0.45MB）</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>2.11 双模运行：RULE模式与LLM模式</h3>
+    <p>系统支持两种运行模式，在 <code>config.ini</code> 文件的 <code>[SYSTEM_SETTINGS]</code> 部分配置：</p>
+
+    <h4>RULE模式（动态规则引擎，推荐）</h4>
+    <pre>audit_mode = RULE</pre>
+    <p><strong>特点：</strong> 无需 API 密钥，完全离线运行。基于 <code>knowledge_base/dynamic_rules.json</code> 中的 Python 脚本块执行深度审计，支持 15+ 项财务合规性指标，且支持无需编程的动态扩展。</p>
+
+    <h4>LLM模式（智能体协作）</h4>
+    <pre>audit_mode = LLM</pre>
+    <p><strong>特点：</strong> 需要 API 密钥。支持复杂政策理解、跨月逻辑一致性检测和多轮自我纠错循环。</p>
+
+    <h2>3. 数据准备规范 (Data Preparation Guide)</h2>
+
+    <h3>3.1 知识库文件 (<code>knowledge_base</code> 目录)</h3>
+    <p>所有核心配置文件（如 <code>dynamic_rules.json</code>、<code>rules_config.json</code>、<code>理论*.json</code>）和政策文件均存放在此目录下。</p>
+
+    <h3>3.2 输入数据文件 (<code>input_data</code> 目录)</h3>
+    <p>输入数据必须严格按照 <strong>客户ID / 月份 (YYYYMM)</strong> 的层次结构组织。</p>
+
+</div>
+
+</body>
+</html>

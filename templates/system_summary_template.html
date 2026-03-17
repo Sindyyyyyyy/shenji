@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电费审计系统总总结报告</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#0056b3',
+                        secondary: '#00a0e9',
+                        success: '#007a5a',
+                        warning: '#ff7d00',
+                        danger: '#dc3545',
+                        dark: '#1a365d',
+                        light: '#f8fafc'
+                    },
+                    fontFamily: {
+                        sans: ['Microsoft YaHei', 'Segoe UI', 'Tahoma', 'sans-serif'],
+                        serif: ['仿宋_GB2312', 'FangSong', 'STFangsong', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 font-sans">
+    <div class="max-w-6xl mx-auto px-4 py-8">
+        <!-- 报告头部 -->
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+            <!-- 顶部蓝色条 -->
+            <div class="bg-gradient-to-r from-primary to-secondary py-6 px-8">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h1 class="text-3xl font-bold text-white text-center">电费审计系统总总结报告</h1>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center">
+                            <i class="fa fa-line-chart text-primary text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 报告信息 -->
+            <div class="p-8">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+                    <div class="bg-blue-50 border-l-4 border-primary p-4 rounded-md mb-4 md:mb-0">
+                        <div class="flex items-center space-x-2 text-gray-600">
+                            <i class="fa fa-calendar-check-o"></i>
+                            <span>报告生成日期: {{ report.generation_date | default(report.report_date) | default("数据缺失") }}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center space-x-2 text-gray-600">
+                            <i class="fa fa-file-text-o"></i>
+                            <span>系统总结报告</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 错误提示 -->
+                {% if not report.overall_assessment and not report.executive_summary %}
+                <div class="bg-red-50 border-l-4 border-danger p-6 rounded-md mb-8">
+                    <div class="flex items-start space-x-3">
+                        <div class="w-10 h-10 bg-danger/20 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                            <i class="fa fa-exclamation-circle text-danger text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-danger mb-2">错误提示</h3>
+                            <p class="text-red-700 mb-2">报告数据加载失败或内容为空。请检查</p>
+                            <p class="text-red-800 font-mono bg-white px-2 py-1 rounded">output_reports/system_summary_report.json</p>
+                            <p class="text-red-700 mt-2">文件格式是否正确。</p>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- 核心发现与问题汇总 -->
+                <div class="mb-10">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-search text-primary"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">核心发现与问题汇总</h2>
+                    </div>
+                    <div class="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                        {% if report.all_customers_data %}
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead class="bg-primary text-white">
+                                    <tr>
+                                        <th class="py-3 px-4 text-left font-semibold">客户</th>
+                                        <th class="py-3 px-4 text-left font-semibold">月份</th>
+                                        <th class="py-3 px-4 text-left font-semibold">审计项目</th>
+                                        <th class="py-3 px-4 text-left font-semibold">发现</th>
+                                        <th class="py-3 px-4 text-left font-semibold">结论</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% set found_issues = false %}
+                                    {% for customer_profile in report.all_customers_data %}
+                                        {% for monthly_report in customer_profile.all_monthly_reports | default([]) %}
+                                            {% for f in monthly_report.audit_findings | default([]) %}
+                                                {% set conclusion = f.conclusion | default('') %}
+                                                {% if '正常' not in conclusion and '合规' not in conclusion and '无误' not in conclusion %}
+                                                    {% set found_issues = true %}
+                                                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                                        <td class="py-4 px-4 text-gray-800">{{ customer_profile.customer_id | default('未知客户') }}</td>
+                                                        <td class="py-4 px-4 text-gray-800">{{ monthly_report.month_str | default((monthly_report.customer_info.audit_month if monthly_report.customer_info is defined else 'N/A')) }}</td>
+                                                        <td class="py-4 px-4 text-gray-800">{{ f.item | default('') }}</td>
+                                                        <td class="py-4 px-4 text-gray-600">{{ f.finding | default('') }}</td>
+                                                        <td class="py-4 px-4 text-gray-800">{{ conclusion }}</td>
+                                                    </tr>
+                                                {% endif %}
+                                            {% endfor %}
+                                        {% endfor %}
+                                    {% endfor %}
+                                    {% if not found_issues %}
+                                    <tr>
+                                        <td colspan="5" class="py-8 text-center text-gray-500">
+                                            本次审计未发现显著问题。
+                                        </td>
+                                    </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="p-8 text-center text-gray-500">
+                            暂无汇总数据。
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 总体发现 -->
+                <div class="mb-10">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-info-circle text-primary"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">一、 总体发现</h2>
+                    </div>
+                    <div class="bg-white rounded-lg border border-gray-200 p-6">
+                        {% set overall_assessment = report.overall_assessment | default({}) %}
+                        {% set conclusion = report.conclusion | default("N/A") %}
+                        
+                        <div class="space-y-4 mb-6">
+                            <div class="flex flex-col md:flex-row md:items-center">
+                                <div class="md:w-1/4 font-semibold text-gray-700 mb-2 md:mb-0">执行摘要:</div>
+                                <div class="md:w-3/4 text-gray-600">{{ overall_assessment.summary | default(conclusion) | default("N/A") }}</div>
+                            </div>
+                            <div class="flex flex-col md:flex-row md:items-center">
+                                <div class="md:w-1/4 font-semibold text-gray-700 mb-2 md:mb-0">分析周期:</div>
+                                <div class="md:w-3/4 text-gray-600">{{ report.report_period | default("N/A") }}</div>
+                            </div>
+                            <div class="flex flex-col md:flex-row md:items-center">
+                                <div class="md:w-1/4 font-semibold text-gray-700 mb-2 md:mb-0">分析客户总数:</div>
+                                <div class="md:w-3/4 text-gray-600">{{ overall_assessment.total_customers_audited | default("N/A") }}</div>
+                            </div>
+                            <div class="flex flex-col md:flex-row md:items-center">
+                                <div class="md:w-1/4 font-semibold text-gray-700 mb-2 md:mb-0">不合规客户数:</div>
+                                <div class="md:w-3/4 text-gray-600">{{ overall_assessment.customers_with_compliance_issues | default("N/A") }}</div>
+                            </div>
+                        </div>
+                        
+                        {% set cross_customer_analysis = report.cross_customer_analysis | default({}) %}
+                        <div class="mt-6">
+                            <h3 class="text-xl font-semibold text-gray-800 mb-4">系统性风险概述</h3>
+                            {% if cross_customer_analysis.systemic_risks_identified | default([]) %}
+                            <ul class="space-y-3">
+                                {% for risk in cross_customer_analysis.systemic_risks_identified | default([]) %}
+                                <li class="flex items-start space-x-3">
+                                    <div class="w-6 h-6 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                                        <i class="fa fa-exclamation-triangle text-red-600 text-sm"></i>
+                                    </div>
+                                    <div class="text-gray-700">{{ risk }}</div>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <div class="flex items-center space-x-3 text-gray-500">
+                                <div class="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                    <i class="fa fa-check text-green-600 text-sm"></i>
+                                </div>
+                                <div>未识别出系统性风险。</div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 高风险客户群体与普遍违规行为 -->
+                <div class="mb-10">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-exclamation-triangle text-primary"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">二、 高风险客户群体与普遍违规行为</h2>
+                    </div>
+                    <div class="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                        <div class="p-6 border-b border-gray-200">
+                            <h3 class="text-xl font-semibold text-gray-800">违规行为统计</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full">
+                                <thead class="bg-primary text-white">
+                                    <tr>
+                                        <th class="py-3 px-4 text-left font-semibold">违规类型</th>
+                                        <th class="py-3 px-4 text-left font-semibold">普遍性</th>
+                                        <th class="py-3 px-4 text-left font-semibold">受影响客户</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for violation in cross_customer_analysis.common_violations | default([]) %}
+                                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                        <td class="py-4 px-4 text-gray-800">{{ violation.violation_type | default('N/A') }}</td>
+                                        <td class="py-4 px-4 text-gray-600">{{ violation.prevalence | default('N/A') }}</td>
+                                        <td class="py-4 px-4 text-gray-600">{{ violation.affected_customers | default([]) | join(', ') }}</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="3" class="py-8 text-center text-gray-500">
+                                            未发现普遍违规行为。
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 政策与系统改进建议 -->
+                <div class="mb-10">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-lightbulb-o text-primary"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">三、 政策与系统改进建议</h2>
+                    </div>
+                    <div class="bg-white rounded-lg border border-gray-200 p-6">
+                        {% set recommendations = report.recommendations | default({}) %}
+                        
+                        <div class="space-y-8">
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                                    <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-3">
+                                        <span class="text-primary font-bold">3.1</span>
+                                    </div>
+                                    立即行动建议
+                                </h3>
+                                {% if recommendations.immediate_actions | default([]) %}
+                                <ul class="space-y-3">
+                                    {% for action in recommendations.immediate_actions | default([]) %}
+                                    <li class="flex items-start space-x-3">
+                                        <div class="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                                            <i class="fa fa-arrow-right text-primary text-sm"></i>
+                                        </div>
+                                        <div class="text-gray-700">{{ action }}</div>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <div class="text-gray-500">暂无立即行动建议</div>
+                                {% endif %}
+                            </div>
+                            
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                                    <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-3">
+                                        <span class="text-primary font-bold">3.2</span>
+                                    </div>
+                                    流程改进建议
+                                </h3>
+                                {% if recommendations.process_improvements | default([]) %}
+                                <ul class="space-y-3">
+                                    {% for improvement in recommendations.process_improvements | default([]) %}
+                                    <li class="flex items-start space-x-3">
+                                        <div class="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                                            <i class="fa fa-arrow-right text-primary text-sm"></i>
+                                        </div>
+                                        <div class="text-gray-700">{{ improvement }}</div>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <div class="text-gray-500">暂无流程改进建议</div>
+                                {% endif %}
+                            </div>
+                            
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                                    <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-3">
+                                        <span class="text-primary font-bold">3.3</span>
+                                    </div>
+                                    系统增强建议
+                                </h3>
+                                {% if recommendations.system_enhancements | default([]) %}
+                                <ul class="space-y-3">
+                                    {% for enhancement in recommendations.system_enhancements | default([]) %}
+                                    <li class="flex items-start space-x-3">
+                                        <div class="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                                            <i class="fa fa-arrow-right text-primary text-sm"></i>
+                                        </div>
+                                        <div class="text-gray-700">{{ enhancement }}</div>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <div class="text-gray-500">暂无系统增强建议</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 详细客户审计结果 -->
+                {% if report.all_customers_data %}
+                <div>
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-users text-primary"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">四、 详细客户审计结果</h2>
+                    </div>
+                    {% for customer_profile in report.all_customers_data %}
+                    <div class="bg-white rounded-lg border border-gray-200 overflow-hidden mb-8">
+                        <!-- 客户头部 -->
+                        <div class="bg-gradient-to-r from-primary/10 to-secondary/10 py-4 px-6 border-b border-gray-200">
+                            <h3 class="text-xl font-semibold text-gray-800">客户: {{ customer_profile.customer_id | default('未知客户') }}</h3>
+                        </div>
+                        
+                        <div class="p-6">
+                            <!-- 客户基本信息 -->
+                            <div class="mb-6">
+                                <h4 class="text-lg font-semibold text-gray-800 mb-4">客户基本信息</h4>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {% for detail in customer_profile.customer_details | default([]) %}
+                                    <div class="bg-gray-50 p-4 rounded-lg">
+                                        <div class="font-semibold text-gray-700 mb-1">{{ detail.field | default(detail.label | default('')) }}</div>
+                                        <div class="text-gray-600">{{ detail.value }}</div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <!-- 历史审计汇总 -->
+                            <div class="mb-6">
+                                <h4 class="text-lg font-semibold text-gray-800 mb-4">历史审计汇总</h4>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full border border-gray-200 rounded-lg">
+                                        <thead class="bg-gray-100">
+                                            <tr>
+                                                <th class="py-3 px-4 text-left font-semibold text-gray-700">月份</th>
+                                                <th class="py-3 px-4 text-left font-semibold text-gray-700">合规状态</th>
+                                                <th class="py-3 px-4 text-left font-semibold text-gray-700">主要问题</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for h in customer_profile.historical_summary | default([]) %}
+                                            <tr class="border-t border-gray-200 hover:bg-gray-50">
+                                                <td class="py-3 px-4 text-gray-800">{{ h.month }}</td>
+                                                <td class="py-3 px-4 text-gray-800">{{ h.status }}</td>
+                                                <td class="py-3 px-4 text-gray-600">{{ h.main_issue | default(h.issues | default('')) }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- 月度详细报告 -->
+                            {% for monthly_report in customer_profile.all_monthly_reports | default([]) %}
+                            <div class="mt-8 border-l-4 border-success pl-6">
+                                <h4 class="text-lg font-semibold text-gray-800 mb-4">月度审计报告: {{ monthly_report.month_str | default((monthly_report.customer_info.audit_month if monthly_report.customer_info else 'N/A') | default('N/A')) }}</h4>
+                                
+                                <div class="space-y-4">
+                                    <div>
+                                        <h5 class="font-semibold text-gray-800 mb-2">审计结论</h5>
+                                        {% set conclusion = monthly_report.overall_conclusion | default({}) %}
+                                        <div class="space-y-2">
+                                            <div class="flex items-center">
+                                                <span class="font-medium text-gray-700 w-24">总体结论:</span>
+                                                <span class="text-gray-600">{{ conclusion.status | default('N/A') }}</span>
+                                            </div>
+                                            <div class="flex items-center">
+                                                <span class="font-medium text-gray-700 w-24">主要问题:</span>
+                                                <span class="text-gray-600">{{ conclusion.main_issue | default('无') }}</span>
+                                            </div>
+                                            <div class="flex items-center">
+                                                <span class="font-medium text-gray-700 w-24">建议:</span>
+                                                <span class="text-gray-600">{{ conclusion.suggestion | default('无') }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <h5 class="font-semibold text-gray-800 mb-2">审计发现明细</h5>
+                                        {% if monthly_report.audit_findings %}
+                                        <div class="overflow-x-auto">
+                                            <table class="w-full border border-gray-200 rounded-lg">
+                                                <thead class="bg-gray-100">
+                                                    <tr>
+                                                        <th class="py-3 px-4 text-left font-semibold text-gray-700">审计项目</th>
+                                                        <th class="py-3 px-4 text-left font-semibold text-gray-700">发现</th>
+                                                        <th class="py-3 px-4 text-left font-semibold text-gray-700">结论</th>
+                                                        <th class="py-3 px-4 text-left font-semibold text-gray-700">数值对比</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for f in monthly_report.audit_findings %}
+                                                    <tr class="border-t border-gray-200 hover:bg-gray-50">
+                                                        <td class="py-3 px-4 text-gray-800">{{ f.item | default('') }}</td>
+                                                        <td class="py-3 px-4 text-gray-600">{{ f.finding | default('') }}</td>
+                                                        <td class="py-3 px-4 text-gray-800">{{ f.conclusion | default('') }}</td>
+                                                        <td class="py-3 px-4 text-gray-600">
+                                                            {% if f.bill_value %}账单: {{ f.bill_value }}<br>{% endif %}
+                                                            {% if f.calculated_value %}计算: {{ f.calculated_value }}{% endif %}
+                                                        </td>
+                                                    </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        {% else %}
+                                        <div class="flex items-center space-x-3 text-gray-500">
+                                            <div class="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                                <i class="fa fa-check text-green-600 text-sm"></i>
+                                            </div>
+                                            <div>未发现显著风险点。</div>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- 报告底部 -->
+            <div class="bg-gray-50 border-t border-gray-200 p-6">
+                <div class="flex flex-col md:flex-row justify-between items-center">
+                    <div class="text-gray-500 text-sm mb-4 md:mb-0">
+                        生成时间: {{ datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") }}
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="text-gray-500 text-sm">
+                            <i class="fa fa-print mr-1"></i> 可直接打印此报告
+                        </div>
+                        <div class="text-gray-500 text-sm">
+                            <i class="fa fa-download mr-1"></i> 可导出为PDF格式
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

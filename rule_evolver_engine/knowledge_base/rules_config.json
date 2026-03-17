@@ -1,0 +1,410 @@
+{
+  "monthly_rules": {
+    "202401": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "power_factor_rules": {
+        "standard": 0.90,
+        "reward_threshold": 0.95,
+        "reward_rate": 0.002,
+        "max_reward": 0.15
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.5023,
+        "line_loss_price": 0.0161,
+        "system_run_price": 0.0301
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5023,
+              "transmission": 0.1260,
+              "demand_price": 36.1,
+              "capacity_price": 22.6
+            }
+          },
+          "单一制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5023,
+              "transmission": 0.1994
+            }
+          }
+        }
+      }
+    },
+    "202402": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "power_factor_rules": {
+        "standard": 0.90,
+        "reward_threshold": 0.95,
+        "reward_rate": 0.002,
+        "max_reward": 0.15
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.5075,
+        "line_loss_price": 0.0155,
+        "system_run_price": 0.0441
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5075,
+              "transmission": 0.1260,
+              "demand_price": 36.1,
+              "capacity_price": 22.6
+            },
+            "35-110千伏": {
+              "agent_purchase": 0.5075,
+              "transmission": 0.1009,
+              "demand_price": 31.0,
+              "capacity_price": 19.4
+            }
+          },
+          "单一制": {
+            "不满1千伏": {
+              "agent_purchase": 0.5075,
+              "transmission": 0.2240
+            },
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5075,
+              "transmission": 0.1994
+            }
+          }
+        }
+      }
+    },
+    "202403": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "power_factor_rules": {
+        "standard": 0.90,
+        "reward_threshold": 0.95,
+        "reward_rate": 0.002,
+        "max_reward": 0.15
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.5169,
+        "line_loss_price": 0.0146,
+        "system_run_price": 0.0241
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5169,
+              "transmission": 0.1260,
+              "demand_price": 36.1,
+              "capacity_price": 22.6
+            },
+            "35-110千伏": {
+              "agent_purchase": 0.5169,
+              "transmission": 0.1009,
+              "demand_price": 31.0,
+              "capacity_price": 19.4
+            }
+          },
+          "单一制": {
+            "不满1千伏": {
+              "agent_purchase": 0.5169,
+              "transmission": 0.2240
+            },
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5169,
+              "transmission": 0.1994
+            }
+          }
+        }
+      }
+    },
+    "202404": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "power_factor_rules": {
+        "standard": 0.90,
+        "reward_threshold": 0.95,
+        "reward_rate": 0.002,
+        "max_reward": 0.15
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.5143,
+        "line_loss_price": 0.0151,
+        "system_run_price": 0.0263
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5143,
+              "transmission": 0.1260,
+              "demand_price": 36.1,
+              "capacity_price": 22.6
+            },
+            "35-110千伏": {
+              "agent_purchase": 0.5143,
+              "transmission": 0.1009,
+              "demand_price": 31.0,
+              "capacity_price": 19.4
+            }
+          },
+          "单一制": {
+            "不满1千伏": {
+              "agent_purchase": 0.5143,
+              "transmission": 0.2240
+            },
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5143,
+              "transmission": 0.1994
+            }
+          }
+        }
+      }
+    },
+    "202405": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "power_factor_rules": {
+        "standard": 0.90,
+        "reward_threshold": 0.95,
+        "reward_rate": 0.002,
+        "max_reward": 0.15
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.5167,
+        "line_loss_price": 0.0161,
+        "system_run_price": 0.0230
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5167,
+              "transmission": 0.1260,
+              "demand_price": 36.1,
+              "capacity_price": 22.6
+            },
+            "35-110千伏": {
+              "agent_purchase": 0.5167,
+              "transmission": 0.1009,
+              "demand_price": 31.0,
+              "capacity_price": 19.4
+            }
+          },
+          "单一制": {
+            "不满1千伏": {
+              "agent_purchase": 0.5167,
+              "transmission": 0.2240
+            },
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5167,
+              "transmission": 0.1994
+            }
+          }
+        }
+      }
+    },
+    "202506": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "power_factor_rules": {
+        "standard": 0.90,
+        "reward_threshold": 0.95,
+        "reward_rate": 0.002,
+        "max_reward": 0.15
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.4970,
+        "line_loss_price": 0.0144,
+        "system_run_price": 0.0229
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.4970,
+              "transmission": 0.1260,
+              "demand_price": 36.1,
+              "capacity_price": 22.6
+            },
+            "35-110千伏": {
+              "agent_purchase": 0.4970,
+              "transmission": 0.1009,
+              "demand_price": 31.0,
+              "capacity_price": 19.4
+            }
+          },
+          "单一制": {
+            "不满1千伏": {
+              "agent_purchase": 0.4970,
+              "transmission": 0.2240
+            },
+            "1-10(20)千伏": {
+              "agent_purchase": 0.4970,
+              "transmission": 0.1994
+            }
+          }
+        }
+      }
+    },
+    "202507": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.4795,
+        "line_loss_price": 0.0148,
+        "system_run_price": 0.0202
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.4795,
+              "transmission": 0.1260
+            }
+          },
+          "单一制": {
+            "不满1千伏": {
+              "agent_purchase": 0.4795,
+              "transmission": 0.2240
+            }
+          }
+        }
+      }
+    },
+    "202508": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "power_factor_rules": {
+        "standard": 0.90,
+        "reward_threshold": 0.95,
+        "reward_rate": 0.002,
+        "max_reward": 0.15
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.5022,
+        "line_loss_price": 0.0147,
+        "system_run_price": 0.0214
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5022,
+              "transmission": 0.1260,
+              "demand_price": 36.1,
+              "capacity_price": 22.6
+            },
+            "35-110千伏": {
+              "agent_purchase": 0.5022,
+              "transmission": 0.1009,
+              "demand_price": 31.0,
+              "capacity_price": 19.4
+            }
+          },
+          "单一制": {
+            "不满1千伏": {
+              "agent_purchase": 0.5022,
+              "transmission": 0.2240
+            },
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5022,
+              "transmission": 0.1994
+            }
+          }
+        }
+      }
+    },
+    "202509": {
+      "government_funds": {
+        "重大水利基金": 0.00196875,
+        "大中型水库移民后期扶持资金": 0.0062,
+        "地方水库移民后期扶持资金": 0.0005,
+        "可再生能源电价附加": 0.019
+      },
+      "power_factor_rules": {
+        "standard": 0.90,
+        "reward_threshold": 0.95,
+        "reward_rate": 0.002,
+        "max_reward": 0.15
+      },
+      "base_prices": {
+        "agent_purchase_price": 0.5030,
+        "line_loss_price": 0.0152,
+        "system_run_price": 0.0351
+      },
+      "standard_prices": {
+        "工商业用电": {
+          "两部制": {
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5030,
+              "transmission": 0.1260,
+              "demand_price": 36.1,
+              "capacity_price": 22.6
+            },
+            "35-110千伏": {
+              "agent_purchase": 0.5030,
+              "transmission": 0.1009,
+              "demand_price": 31.0,
+              "capacity_price": 19.4
+            }
+          },
+          "单一制": {
+            "不满1千伏": {
+              "agent_purchase": 0.5030,
+              "transmission": 0.2240
+            },
+            "1-10(20)千伏": {
+              "agent_purchase": 0.5030,
+              "transmission": 0.1994
+            }
+          }
+        }
+      }
+    }
+  },
+  "global_rules": {
+    "time_of_use_ratios": {
+      "peak": 1.7,
+      "plain": 1.0,
+      "valley": 0.38,
+      "sharp_peak_bonus": 0.25
+    },
+    "compliance_thresholds": {
+      "two_part_capacity_limit": 315
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "基本电费单价合理性校验",
+  "description": "检查两部制用户基本电费单价是否合理",
+  "priority": 15,
+  "code": "if billing_system == '两部制':\n    if capacity and capacity > 0 and base_fee_val is not None:\n        if base_fee_val == 0:\n            findings.append({\n                '审计项': '基本电费单价合理性',\n                '政策依据': '两部制容量电价标准 20-35元/kVA',\n                '发现': f'基本电费单价为 0.00元/kVA，合同容量{capacity}kVA但基本电费为0元，存在未收基本电费异常',\n                '结论': '存在风险',\n                '账单值': 0.00,\n                '理论值': '20-35元/kVA'\n            })\n        else:\n            unit_price = base_fee_val / capacity\n            if unit_price < 20 or unit_price > 35:\n                findings.append({\n                    '审计项': '基本电费单价合理性',\n                    '政策依据': '两部制容量电价标准 20-35元/kVA',\n                    '发现': f'基本电费单价为 {unit_price:.2f}元/kVA，超出合理范围（基本电费{base_fee_val}元，合同容量{capacity}kVA）',\n                    '结论': '存在风险',\n                    '账单值': round(unit_price, 2),\n                    '理论值': '20-35元/kVA'\n                })\n    elif capacity == 0 or capacity is None:\n        findings.append({\n            '审计项': '基本电费单价合理性',\n            '政策依据': '两部制容量电价标准 20-35元/kVA',\n            '发现': '合同容量为0或缺失，无法计算基本电费单价',\n            '结论': '存在风险',\n            '账单值': None,\n            '理论值': '20-35元/kVA'\n        })"
+}

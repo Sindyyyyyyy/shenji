@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM多智能体电费审计系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        // 确保tailwind变量存在后再配置
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        colors: {
+                            primary: '#0056b3',
+                            secondary: '#00a0e9',
+                            success: '#007a5a',
+                            warning: '#ff7d00',
+                            danger: '#dc3545',
+                            dark: '#1a365d',
+                            light: '#f8fafc'
+                        },
+                        animation: {
+                            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        }
+                    }
+                }
+            }
+        } else {
+            console.warn('Tailwind CSS 未加载，使用默认样式');
+        }
+    </script>
+    <style>
+        body { overflow: hidden; height: 100vh; font-family: 'Microsoft YaHei', Arial, sans-serif; }
+        .tab-button.active {
+            @apply bg-primary text-white shadow-md;
+        }
+        .tab-button {
+            @apply px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 transition-all duration-300 rounded-t-lg;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card {
+            @apply bg-white rounded-lg shadow-md border border-gray-100 transition-all duration-300 hover:shadow-lg;
+        }
+        .btn-primary {
+            @apply px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-md font-medium transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-opacity-50;
+        }
+        .btn-secondary {
+            @apply px-4 py-2 bg-secondary hover:bg-secondary/90 text-white rounded-md font-medium transition-all duration-300;
+        }
+        .btn-success {
+            @apply px-4 py-2 bg-success hover:bg-success/90 text-white rounded-md font-medium transition-all duration-300;
+        }
+        .btn-danger {
+            @apply px-4 py-2 bg-danger hover:bg-danger/90 text-white rounded-md font-medium transition-all duration-300;
+        }
+        .btn-outline {
+            @apply px-4 py-2 border border-gray-300 hover:border-primary hover:text-primary rounded-md font-medium transition-all duration-300;
+        }
+        .badge {
+            @apply px-2 py-1 text-xs font-medium rounded-full;
+        }
+        .badge-primary {
+            @apply bg-primary/10 text-primary;
+        }
+        .badge-success {
+            @apply bg-success/10 text-success;
+        }
+        .badge-warning {
+            @apply bg-warning/10 text-warning;
+        }
+        .badge-danger {
+            @apply bg-danger/10 text-danger;
+        }
+        .input-field {
+            @apply w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-300;
+        }
+        .table-container {
+            @apply bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden;
+        }
+        .table-header {
+            @apply bg-gray-50 text-gray-600 font-medium text-sm uppercase tracking-wider;
+        }
+        .table-row {
+            @apply border-b border-gray-200 hover:bg-gray-50 transition-colors duration-200;
+        }
+        .status-ready { color: #007a5a; }
+        .status-running { color: #ff7d00; }
+        .status-error { color: #dc3545; }
+        .status-complete { color: #00a0e9; }
+        .log-output {
+            background-color: #282c34;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 8px;
+            height: 300px;
+            overflow-y: scroll;
+            font-family: monospace;
+            white-space: pre-wrap;
+            margin-top: 20px;
+        }
+        .log-info { color: #61dafb; }
+        .log-success { color: #007a5a; }
+        .log-warning { color: #ff7d00; }
+        .log-error { color: #dc3545; }
+        .kb-tier-mandatory { color: #dc3545; font-weight: bold; }
+        .kb-tier-optional { color: #ff7d00; }
+        .kb-tier-disabled { color: #6c757d; }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- 固定高度容器 -->
+    <div class="h-screen flex flex-col">
+        <!-- 顶部导航栏 (固定高度 64px) -->
+        <nav class="bg-gradient-to-r from-primary to-secondary text-white shadow-md h-16 flex-shrink-0">
+            <div class="h-full px-6 flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center">
+                        <i class="fa fa-balance-scale text-primary text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold">LLM多智能体电费审计系统</h1>
+                        <p class="text-xs text-white/80">智能电网审计平台</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa fa-server"></i>
+                        <span class="text-sm">端口: 5000</span>
+                    </div>
+                    <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
+                        <i class="fa fa-user"></i>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- 标签页导航 (固定高度 48px) -->
+        <div class="bg-white shadow-sm border-b h-12 flex-shrink-0">
+            <div class="h-full px-6 flex space-x-2">
+                <button onclick="openTab('audit-control')" class="tab-button active" id="btn-tab-audit">
+                    <i class="fa fa-dashboard mr-2"></i>审计控制台
+                </button>
+                <button onclick="openTab('rule-management')" class="tab-button" id="btn-tab-rule">
+                    <i class="fa fa-code-fork mr-2"></i>规则引擎管理
+                </button>
+                <button onclick="openTab('kb-management')" class="tab-button" id="btn-tab-kb">
+                    <i class="fa fa-book mr-2"></i>知识库管理
+                </button>
+                <button onclick="openTab('prompt-management')" class="tab-button" id="btn-tab-prompt">
+                    <i class="fa fa-comment-o mr-2"></i>提示词管理
+                </button>
+                <button onclick="openTab('settings-management')" class="tab-button" id="btn-tab-settings">
+                    <i class="fa fa-cog mr-2"></i>系统设置
+                </button>
+            </div>
+        </div>
+
+        <!-- 主内容区（占满剩余空间，可滚动） -->
+        <div class="flex-1 overflow-auto">
+            <div class="p-6 max-w-7xl mx-auto">
+                <!-- 审计控制台 Tab -->
+                <div id="audit-control" class="tab-content active">
+                    <div class="flex items-center space-x-3 mb-6">
+                        <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-dashboard text-primary"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">审计控制台</h2>
+                    </div>
+
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa fa-info-circle text-blue-600"></i>
+                            <span class="text-blue-800 font-medium" id="system-status">状态: 准备就绪。</span>
+                        </div>
+                    </div>
+
+                    <div class="card p-6 mb-6">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
+                                <i class="fa fa-refresh text-primary"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-800">批量审计与自我纠错</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">启动后将对所有输入数据进行审计、生成画像，并根据系统设置进行跨月一致性校验与自我纠错。</p>
+                        <button class="btn-primary" id="btn-run-batch" onclick="runBatchAudit()">
+                            <i class="fa fa-play-circle mr-2"></i>启动完整审计流程
+                        </button>
+                    </div>
+
+                    <div class="card p-6 mb-6">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-6 h-6 bg-secondary/10 rounded-full flex items-center justify-center">
+                                <i class="fa fa-file-text-o text-secondary"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-800">单项审计与报告生成</h3>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">选择客户</label>
+                                <select id="select-customer-id" onchange="updateMonthSelect()" class="input-field">
+                                    <option value="">选择客户</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">选择月份</label>
+                                <select id="select-month" class="input-field">
+                                    <option value="">选择月份</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-3 mb-4">
+                            <button class="btn-primary" id="btn-run-monthly" onclick="runSingleAudit()" disabled>
+                                <i class="fa fa-calendar-check-o mr-2"></i>执行月度审计
+                            </button>
+                            <button class="btn-secondary" id="btn-generate-profile" onclick="runCustomerProfile()" disabled>
+                                <i class="fa fa-user-circle-o mr-2"></i>生成客户画像
+                            </button>
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="checkbox-audit-missing" class="rounded text-primary focus:ring-primary">
+                                <label for="checkbox-audit-missing" class="text-sm text-gray-600">补充未审计月份</label>
+                            </div>
+                        </div>
+                        <div class="flex justify-between">
+                            <button class="btn-outline" id="btn-generate-summary" onclick="runSystemSummary()">
+                                <i class="fa fa-bar-chart mr-2"></i>生成系统总结报告
+                            </button>
+                            <button class="btn-success" id="btn-view-navigation" onclick="viewNavigationReport()" disabled>
+                                <i class="fa fa-map-signs mr-2"></i>查看上一次审计导航报告
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div class="card p-4">
+                            <div class="flex items-center space-x-3 mb-4">
+                                <div class="w-6 h-6 bg-success/10 rounded-full flex items-center justify-center">
+                                    <i class="fa fa-robot text-success"></i>
+                                </div>
+                                <h3 class="text-md font-semibold text-gray-800">智能体工作状态</h3>
+                            </div>
+                            <div id="agent-status-list">
+                                <!-- 状态将由 JS 填充 -->
+                                <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                                    <span class="text-gray-600">AuditorAgent:</span>
+                                    <span class="agent-status-text status-ready" id="status-AuditorAgent">待命</span>
+                                </div>
+                                <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                                    <span class="text-gray-600">ReviewAgent:</span>
+                                    <span class="agent-status-text status-ready" id="status-ReviewAgent">待命</span>
+                                </div>
+                                <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                                    <span class="text-gray-600">KBFilterAgent:</span>
+                                    <span class="agent-status-text status-ready" id="status-KBFilterAgent">待命</span>
+                                </div>
+                                <div class="flex justify-between items-center py-2">
+                                    <span class="text-gray-600">ConsistencyAgent:</span>
+                                    <span class="agent-status-text status-ready" id="status-ConsistencyAgent">待命</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card p-4">
+                            <div class="flex items-center space-x-3 mb-4">
+                                <div class="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center">
+                                    <i class="fa fa-server text-gray-600"></i>
+                                </div>
+                                <h3 class="text-md font-semibold text-gray-800">系统信息</h3>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                                    <span class="text-gray-600">后端框架:</span>
+                                    <span class="font-medium">Flask</span>
+                                </div>
+                                <div class="flex justify-between items-center py-2">
+                                    <span class="text-gray-600">API 轮询间隔:</span>
+                                    <span class="font-medium" id="polling-interval">2 秒</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card p-6">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center">
+                                <i class="fa fa-terminal text-gray-600"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-800">详细日志输出</h3>
+                        </div>
+                        <div class="log-output" id="log-output">
+                            <!-- 日志将由 JS 填充 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 规则引擎管理 Tab -->
+                <div id="rule-management" class="tab-content">
+                    <div class="flex items-center space-x-3 mb-6">
+                        <div class="w-8 h-8 bg-secondary/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-code-fork text-secondary"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">规则引擎管理</h2>
+                    </div>
+
+                    <div class="card p-6 mb-6">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-6 h-6 bg-secondary/10 rounded-full flex items-center justify-center">
+                                <i class="fa fa-list text-secondary"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-800">动态审计规则列表</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">提示：规则以 Python 脚本块形式存储，支持实时编辑。修改后立即生效于 RULE 模式审计。</p>
+                        <div class="table-container mb-4">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="table-header">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">规则名称</th>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">优先级</th>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">逻辑描述 (自然语言)</th>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="rule-list-table">
+                                    <!-- 规则列表将由 JS 填充 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex justify-end">
+                            <button class="btn-primary" onclick="openRuleModal()">
+                                <i class="fa fa-plus-circle mr-2"></i>添加新规则
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 知识库管理 Tab -->
+                <div id="kb-management" class="tab-content">
+                    <div class="flex items-center space-x-3 mb-6">
+                        <div class="w-8 h-8 bg-success/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-book text-success"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">知识库管理</h2>
+                    </div>
+
+                    <div class="card p-6 mb-6">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-6 h-6 bg-success/10 rounded-full flex items-center justify-center">
+                                <i class="fa fa-upload text-success"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-800">文件上传</h3>
+                        </div>
+                        <form id="kb-upload-form" class="flex flex-col md:flex-row gap-3 items-start md:items-center p-4 border border-dashed border-gray-300 rounded-lg">
+                            <input type="file" name="file" id="kb-file-input" required class="text-sm text-gray-600">
+                            <button type="submit" class="btn-success whitespace-nowrap">
+                                <i class="fa fa-cloud-upload mr-2"></i>上传文件
+                            </button>
+                            <span class="text-xs text-gray-500">支持 .md, .csv, .txt, .pdf 文件</span>
+                        </form>
+                    </div>
+
+                    <div class="card p-6">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-6 h-6 bg-success/10 rounded-full flex items-center justify-center">
+                                <i class="fa fa-database text-success"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-800">知识库列表 (<span id="kb-count">0</span> 个文件)</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">提示：<span class="kb-tier-mandatory">必选</span> 文件会被强制传入审计智能体；<span class="kb-tier-optional">选用</span> 文件会被政策选择器分析后决定是否传入；<span class="kb-tier-disabled">禁用</span> 文件不会被传入。</p>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="table-header">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">文件名</th>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">描述</th>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">适用类型</th>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">审计用途</th>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">选择器输入</th>
+                                        <th class="px-4 py-3 text-left text-sm font-medium">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="kb-list-table">
+                                    <!-- KB 列表将由 JS 填充 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 提示词管理 Tab -->
+                <div id="prompt-management" class="tab-content">
+                    <div class="flex items-center space-x-3 mb-6">
+                        <div class="w-8 h-8 bg-warning/10 rounded-full flex items-center justify-center">
+                            <i class="fa fa-comment-o text-warning"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">提示词管理</h2>
+                    </div>
+
+                    <div class="card p-6 mb-6">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-6 h-6 bg-warning/10 rounded-full flex items-center justify-center">
+                                <i class="fa fa-list-alt text-warning"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-800">提示词模板列表</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">提示：修改提示词将直接影响 LLM 智能体的行为和报告输出格式。请谨慎修改。</p>
+                        <div id="prompt-list-container">
+                            <!-- 提示词列表将由 JS 填充 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 系统设置 Tab -->
+                <div id="settings-management" class="tab-content">
+                    <div class="flex items-center space-x-3 mb-6">
+                        <div class="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
+                            <i class="fa fa-cog text-gray-600"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-800">系统设置</h2>
+                    </div>
+
+                    <div class="card p-6">
+                        <div class="flex items-center space-x-3 mb-4">
+                            <div class="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center">
+                                <i class="fa fa-sliders text-gray-600"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold text-gray-800">审计流程配置</h3>
+                        </div>
+                        <div id="settings-container" class="space-y-6">
+                            <div class="space-y-2">
+                                <div class="flex items-center space-x-2">
+                                    <input type="checkbox" id="setting-enable-review" class="rounded text-primary focus:ring-primary">
+                                    <label for="setting-enable-review" class="text-gray-700 font-medium">启用复审智能体 (ReviewAgent)</label>
+                                </div>
+                                <p class="text-sm text-gray-500 ml-6">（发现问题时，自动尝试推翻或确认，提高初审准确性）</p>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="flex items-center space-x-2">
+                                    <input type="checkbox" id="setting-enable-consistency" class="rounded text-primary focus:ring-primary">
+                                    <label for="setting-enable-consistency" class="text-gray-700 font-medium">启用跨月一致性检测</label>
+                                </div>
+                                <p class="text-sm text-gray-500 ml-6">（启用后，将进入多轮次自我纠错循环）</p>
+                            </div>
+                            <div class="space-y-2">
+                                <label for="setting-max-rounds" class="text-gray-700 font-medium block">最大审计轮次:</label>
+                                <input type="number" id="setting-max-rounds" min="1" max="5" value="3" class="input-field w-24">
+                            </div>
+                        </div>
+                        <div class="flex justify-end mt-6">
+                            <button class="btn-primary" onclick="saveSettings()">
+                                <i class="fa fa-save mr-2"></i>保存设置
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 元数据编辑 Modal -->
+    <div id="metadata-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4">
+            <div class="flex justify-between items-center border-b border-gray-200 p-4">
+                <h3 class="text-lg font-semibold text-gray-800">编辑元数据: <span id="modal-filename"></span></h3>
+                <button onclick="closeModal('metadata-modal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="metadata-form" class="p-6 space-y-4">
+                <input type="hidden" id="modal-original-filename">
+                
+                <div>
+                    <label for="modal-description" class="block text-sm font-medium text-gray-700 mb-1">描述 (用于 LLM 理解):</label>
+                    <textarea id="modal-description" required class="input-field min-h-[100px]"></textarea>
+                </div>
+
+                <div>
+                    <label for="modal-applicable-types" class="block text-sm font-medium text-gray-700 mb-1">适用类型 (逗号分隔，如: 工商业, 居民, 特殊行业):</label>
+                    <input type="text" id="modal-applicable-types" required class="input-field">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">审计用途 (usage_tier):</label>
+                    <div class="space-y-2">
+                        <div class="flex items-center space-x-2">
+                            <input type="radio" id="tier-mandatory" name="usage_tier" value="mandatory" required class="text-primary focus:ring-primary">
+                            <label for="tier-mandatory" class="text-gray-700">必选 (Mandatory)</label>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <input type="radio" id="tier-optional" name="usage_tier" value="optional" class="text-primary focus:ring-primary">
+                            <label for="tier-optional" class="text-gray-700">选用 (Optional)</label>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <input type="radio" id="tier-disabled" name="usage_tier" value="disabled" class="text-primary focus:ring-primary">
+                            <label for="tier-disabled" class="text-gray-700">禁用 (Disabled)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">政策选择器输入 (is_selector_input):</label>
+                    <div class="flex items-center space-x-2">
+                        <input type="checkbox" id="modal-is-selector-input" class="rounded text-primary focus:ring-primary">
+                        <label for="modal-is-selector-input" class="text-gray-700">是 (用于 LLM 筛选政策时提供数据，如客户档案)</label>
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                    <button type="button" onclick="closeModal('metadata-modal')" class="btn-outline">
+                        <i class="fa fa-times mr-2"></i>取消
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        <i class="fa fa-save mr-2"></i>保存更改
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 提示词编辑 Modal -->
+    <div id="prompt-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4">
+            <div class="flex justify-between items-center border-b border-gray-200 p-4">
+                <h3 class="text-lg font-semibold text-gray-800">编辑提示词: <span id="prompt-modal-key"></span></h3>
+                <button onclick="closeModal('prompt-modal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="prompt-form" class="p-6 space-y-4">
+                <input type="hidden" id="prompt-modal-original-key">
+                
+                <div>
+                    <label for="prompt-modal-content" class="block text-sm font-medium text-gray-700 mb-1">提示词内容 (支持 Python 格式化字符串):</label>
+                    <textarea id="prompt-modal-content" required class="input-field min-h-[300px] font-mono text-sm"></textarea>
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                    <button type="button" onclick="closeModal('prompt-modal')" class="btn-outline">
+                        <i class="fa fa-times mr-2"></i>取消
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        <i class="fa fa-save mr-2"></i>保存更改
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 规则编辑 Modal -->
+    <div id="rule-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4">
+            <div class="flex justify-between items-center border-b border-gray-200 p-4">
+                <h3 class="text-lg font-semibold text-gray-800">编辑审计规则: <span id="rule-modal-title"></span></h3>
+                <button onclick="closeModal('rule-modal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="rule-form" class="p-6 space-y-4">
+                <input type="hidden" id="rule-modal-id">
+                
+                <div>
+                    <label for="rule-modal-name" class="block text-sm font-medium text-gray-700 mb-1">规则名称:</label>
+                    <input type="text" id="rule-modal-name" required placeholder="例如：基本电费完整性校验" class="input-field">
+                </div>
+
+                <div>
+                    <label for="rule-modal-priority" class="block text-sm font-medium text-gray-700 mb-1">优先级 (数字越小越先执行):</label>
+                    <input type="number" id="rule-modal-priority" required min="1" value="10" class="input-field w-24">
+                </div>
+
+                <div>
+                    <label for="rule-modal-description" class="block text-sm font-medium text-gray-700 mb-1">逻辑描述 (自然语言，展示给专家看):</label>
+                    <textarea id="rule-modal-description" required placeholder="描述该规则的审计逻辑，例如：如果用户执行两部制电价，则基本电费不能为0。" class="input-field min-h-[100px]"></textarea>
+                </div>
+
+                <div>
+                    <label for="rule-modal-code" class="block text-sm font-medium text-gray-700 mb-1">Python 脚本逻辑 (核心代码):</label>
+                    <textarea id="rule-modal-code" required placeholder="# 示例代码:
+if original_billing_system == '两部制' and float(profile.get('基本电费', 0)) == 0:
+    findings.append({'item': '基本电费异常', 'conclusion': '存在风险'})" class="input-field min-h-[300px] font-mono text-sm"></textarea>
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                    <button type="button" onclick="closeModal('rule-modal')" class="btn-outline">
+                        <i class="fa fa-times mr-2"></i>取消
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        <i class="fa fa-save mr-2"></i>保存规则
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_POLLING_INTERVAL = 2000; // 2秒轮询间隔
+        let allTargets = {}; // 存储所有客户和月份数据
+        let currentCustomerMonths = []; // 当前选定客户的月份列表
+        let isRunning = false; // 任务运行状态
+        let promptData = {}; // 存储加载的提示词数据
+
+        // --- Tab 切换逻辑 --- 
+        function openTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.style.display = 'none';
+            });
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            document.getElementById(tabId).style.display = 'block';
+            document.querySelector(`.tab-button[onclick="openTab('${tabId}')"]`).classList.add('active');
+
+            // 切换时加载对应数据
+            if (tabId === 'rule-management') {
+                loadRuleList();
+            }
+            if (tabId === 'kb-management') {
+                loadKBList();
+            }
+            if (tabId === 'prompt-management') {
+                loadPromptList();
+            }
+            if (tabId === 'settings-management') {
+                loadSettings();
+            }
+        }
+
+        // --- 审计控制台逻辑 --- 
+
+        // 1. 加载客户和月份列表
+        async function loadTargets() {
+            try {
+                const response = await fetch('/api/targets');
+                const data = await response.json();
+                if (data.status === 'success') {
+                    allTargets = data.data;
+                    const selectCustomer = document.getElementById('select-customer-id');
+                    
+                    // 清空并重新填充客户列表
+                    selectCustomer.innerHTML = '<option value="">选择客户</option>';
+                    Object.keys(allTargets).sort().forEach(customerId => {
+                        const option = document.createElement('option');
+                        option.value = customerId;
+                        option.textContent = customerId;
+                        selectCustomer.appendChild(option);
+                    });
+                    updateMonthSelect();
+                }
+            } catch (error) {
+                console.error('加载审计目标失败:', error);
+                logMessage('加载审计目标失败，请检查后端服务。', 'ERROR');
+            }
+        }
+
+        // 2. 更新月份下拉菜单
+        function updateMonthSelect() {
+            const customerId = document.getElementById('select-customer-id').value;
+            const selectMonth = document.getElementById('select-month');
+            
+            selectMonth.innerHTML = '<option value="">选择月份</option>';
+            currentCustomerMonths = [];
+            
+            if (customerId && allTargets[customerId]) {
+                currentCustomerMonths = allTargets[customerId].sort().reverse();
+                currentCustomerMonths.forEach(month => {
+                    const option = document.createElement('option');
+                    option.value = month;
+                    option.textContent = month;
+                    selectMonth.appendChild(option);
+                });
+            }
+            updateButtonStates();
+        }
+
+        // 3. 更新按钮状态
+        function updateButtonStates() {
+            const customerId = document.getElementById('select-customer-id').value;
+            const monthStr = document.getElementById('select-month').value;
+            
+            const isTargetSelected = customerId && monthStr;
+            const isCustomerSelected = customerId;
+
+            document.getElementById('btn-run-batch').disabled = isRunning;
+            document.getElementById('btn-run-monthly').disabled = isRunning || !isTargetSelected;
+            document.getElementById('btn-generate-profile').disabled = isRunning || !isCustomerSelected;
+            document.getElementById('btn-generate-summary').disabled = isRunning;
+            document.getElementById('btn-view-navigation').disabled = isRunning || !document.getElementById('btn-view-navigation').dataset.path;
+        }
+
+        // 4. 实时状态轮询
+        async function pollStatus() {
+            try {
+                const response = await fetch('/get_status');
+                const status = await response.json();
+                
+                isRunning = status.running;
+                
+                // 更新系统状态
+                const statusBox = document.getElementById('system-status');
+                statusBox.textContent = `状态: ${isRunning ? '审计任务运行中...' : '准备就绪。'}`;
+                statusBox.className = `text-blue-800 font-medium ${isRunning ? 'text-warning' : 'text-blue-800'}`;
+                
+                // 更新导航报告按钮
+                const navButton = document.getElementById('btn-view-navigation');
+                if (status.navigation_path) {
+                    navButton.dataset.path = status.navigation_path;
+                    navButton.disabled = false;
+                } else {
+                    navButton.dataset.path = '';
+                    navButton.disabled = true;
+                }
+                
+                // 更新智能体状态
+                for (const agent in status.agent_status) {
+                    const statusElement = document.getElementById(`status-${agent}`);
+                    if (statusElement) {
+                        statusElement.textContent = status.agent_status[agent];
+                        statusElement.className = `agent-status-text status-${getStatusClass(status.agent_status[agent])}`;
+                    }
+                }
+
+                // 更新日志
+                updateLog(status.log);
+                
+                updateButtonStates();
+
+            } catch (error) {
+                console.error('轮询状态失败:', error);
+            }
+        }
+
+        function getStatusClass(statusText) {
+            if (statusText.includes('运行中') || statusText.includes('正在')) return 'running';
+            if (statusText.includes('待命') || statusText.includes('就绪')) return 'ready';
+            if (statusText.includes('完成') || statusText.includes('成功')) return 'complete';
+            if (statusText.includes('失败') || statusText.includes('错误')) return 'error';
+            return 'ready';
+        }
+
+        function updateLog(logEntries) {
+            const logOutput = document.getElementById('log-output');
+            // 只显示最新的 100 条日志
+            const recentLogs = logEntries.slice(-100); 
+            
+            let logHTML = '';
+            recentLogs.forEach(entry => {
+                let typeClass = 'log-info';
+                if (entry.type === 'ERROR') typeClass = 'log-error';
+                if (entry.type === 'WARNING') typeClass = 'log-warning';
+                if (entry.type === 'SUCCESS') typeClass = 'log-success';
+
+                let agentText = entry.agent ? `[${entry.agent}] ` : '';
+                
+                logHTML += `<span class="${typeClass}">${entry.time} ${agentText}${entry.message}</span>\n`;
+            });
+            
+            // 检查是否需要滚动到底部
+            const shouldScroll = logOutput.scrollTop + logOutput.clientHeight === logOutput.scrollHeight;
+            
+            logOutput.innerHTML = logHTML;
+
+            if (shouldScroll || isRunning) {
+                logOutput.scrollTop = logOutput.scrollHeight;
+            }
+        }
+
+        function logMessage(message, type) {
+            // 模拟将消息发送到日志，但实际日志由轮询更新
+            console.log(`[${type}] ${message}`);
+        }
+
+        // 5. 任务启动函数
+
+        async function startTask(endpoint, data = {}) {
+            if (isRunning) {
+                logMessage('任务正在运行中，请稍候。', 'WARNING');
+                return;
+            }
+            
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            if (result.status === 'success') {
+                logMessage(result.message, 'INFO');
+            } else {
+                logMessage(`任务启动失败: ${result.message}`, 'ERROR');
+            }
+        }
+
+
+
+        async function runSingleAudit() {
+            const customerId = document.getElementById('select-customer-id').value;
+            const monthStr = document.getElementById('select-month').value;
+            if (!customerId || !monthStr) {
+                logMessage('请选择客户和月份。', 'WARNING');
+                return;
+            }
+            try {
+                await startTask('/api/run/single', { customer_id: customerId, month_str: monthStr });
+            } catch (error) {
+                logMessage('执行月度审计失败: ' + error.message, 'ERROR');
+                console.error('执行月度审计失败:', error);
+            }
+        }
+
+        async function runCustomerProfile() {
+            const customerId = document.getElementById('select-customer-id').value;
+            const auditMissing = document.getElementById('checkbox-audit-missing').checked;
+            if (!customerId) {
+                logMessage('请选择客户。', 'WARNING');
+                return;
+            }
+            try {
+                await startTask('/api/run/profile', { customer_id: customerId, audit_all_months: auditMissing });
+            } catch (error) {
+                logMessage('生成客户画像失败: ' + error.message, 'ERROR');
+                console.error('生成客户画像失败:', error);
+            }
+        }
+
+        async function runSystemSummary() {
+            try {
+                await startTask('/api/run/summary');
+            } catch (error) {
+                logMessage('生成系统总结失败: ' + error.message, 'ERROR');
+                console.error('生成系统总结失败:', error);
+            }
+        }
+
+        async function runBatchAudit() {
+            try {
+                await startTask('/api/run/batch');
+            } catch (error) {
+                logMessage('执行批量审计失败: ' + error.message, 'ERROR');
+                console.error('执行批量审计失败:', error);
+            }
+        }
+
+        async function exportReport(type, format) {
+            const customerId = document.getElementById('select-customer-id').value;
+            const monthStr = document.getElementById('select-month').value;
+            
+            if ((type === 'single_month' && (!customerId || !monthStr)) || 
+                (type === 'single_user' && !customerId)) {
+                logMessage('请先选择对应的客户或月份。', 'WARNING');
+                return;
+            }
+
+            logMessage(`正在导出 ${type} 为 ${format}...`, 'INFO');
+            
+            try {
+                const response = await fetch('/api/export', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: type,
+                        format: format,
+                        customer_id: customerId,
+                        month_str: monthStr
+                    })
+                });
+                
+                if (response.ok) {
+                    // 创建 blob 并触发下载
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    const filename = response.headers.get('Content-Disposition')?.split('filename=')[1] || 
+                                   `${type}_${customerId || 'all'}_${monthStr || 'summary'}.${format}`;
+                    a.href = url;
+                    a.download = filename.replace(/"/g, '');
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    logMessage(`导出成功！文件已下载。`, 'SUCCESS');
+                } else {
+                    const result = await response.json();
+                    logMessage(`导出失败: ${result.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('导出请求失败。', 'ERROR');
+                console.error(error);
+            }
+        }
+
+        function viewNavigationReport() {
+            const path = document.getElementById('btn-view-navigation').dataset.path;
+            if (path) {
+                // path 已经是 Flask 路由，直接跳转
+                window.open(path, '_blank');
+            } else {
+                logMessage('导航报告路径未找到。请先运行完整审计流程。', 'WARNING');
+            }
+        }
+        
+        // --- 规则引擎管理逻辑 --- 
+
+        let ruleData = [];
+
+        async function loadRuleList() {
+            try {
+                const response = await fetch('/api/rules');
+                const data = await response.json();
+                if (data.status === 'success') {
+                    ruleData = data.data;
+                    renderRuleTable(ruleData);
+                } else {
+                    logMessage(`加载规则列表失败: ${data.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('加载规则列表失败，请检查后端服务。', 'ERROR');
+            }
+        }
+
+        function renderRuleTable(rules) {
+            const tbody = document.getElementById('rule-list-table');
+            tbody.innerHTML = '';
+            rules.sort((a, b) => a.priority - b.priority).forEach(rule => {
+                const row = tbody.insertRow();
+                row.insertCell().textContent = rule.name;
+                row.insertCell().textContent = rule.priority;
+                
+                // 翻译逻辑描述：如果 JSON 中没有描述，则显示“待补充”
+                const descCell = row.insertCell();
+                descCell.textContent = rule.description || "（暂无自然语言描述，请点击编辑补充）";
+                descCell.style.color = rule.description ? "#333" : "#999";
+                descCell.style.fontSize = "13px";
+
+                const actionCell = row.insertCell();
+                const editBtn = document.createElement('button');
+                editBtn.textContent = '编辑';
+                editBtn.className = 'btn-outline text-sm px-3 py-1 mr-2';
+                editBtn.onclick = () => openRuleModal(rule);
+                actionCell.appendChild(editBtn);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.textContent = '删除';
+                deleteBtn.className = 'btn-danger text-sm px-3 py-1';
+                deleteBtn.onclick = () => deleteRule(rule.id);
+                actionCell.appendChild(deleteBtn);
+            });
+        }
+
+        function openRuleModal(rule = null) {
+            if (rule) {
+                document.getElementById('rule-modal-title').textContent = `编辑 - ${rule.name}`;
+                document.getElementById('rule-modal-id').value = rule.id;
+                document.getElementById('rule-modal-name').value = rule.name;
+                document.getElementById('rule-modal-priority').value = rule.priority;
+                document.getElementById('rule-modal-description').value = rule.description || '';
+                document.getElementById('rule-modal-code').value = rule.code;
+            } else {
+                document.getElementById('rule-modal-title').textContent = '添加新规则';
+                document.getElementById('rule-modal-id').value = '';
+                document.getElementById('rule-modal-name').value = '';
+                document.getElementById('rule-modal-priority').value = 10;
+                document.getElementById('rule-modal-description').value = '';
+                document.getElementById('rule-modal-code').value = '';
+            }
+            document.getElementById('rule-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('rule-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('rule-modal-id').value;
+            const rulePayload = {
+                id: id || `rule_${Date.now()}`,
+                name: document.getElementById('rule-modal-name').value,
+                priority: parseInt(document.getElementById('rule-modal-priority').value),
+                description: document.getElementById('rule-modal-description').value,
+                code: document.getElementById('rule-modal-code').value
+            };
+
+            const method = id ? 'PUT' : 'POST';
+            const url = id ? `/api/rules/${id}` : '/api/rules';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(rulePayload)
+                });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    logMessage(result.message, 'SUCCESS');
+                    closeModal('rule-modal');
+                    loadRuleList();
+                } else {
+                    logMessage(result.message, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('保存规则失败。', 'ERROR');
+            }
+        });
+
+        async function deleteRule(ruleId) {
+            if (!confirm('确定要删除这条审计规则吗？此操作不可恢复。')) return;
+            try {
+                const response = await fetch(`/api/rules/${ruleId}`, { method: 'DELETE' });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    logMessage(result.message, 'SUCCESS');
+                    loadRuleList();
+                } else {
+                    logMessage(result.message, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('删除规则失败。', 'ERROR');
+            }
+        }
+
+        // --- 知识库管理逻辑 (保持不变) --- 
+        
+        // 1. 加载知识库列表
+        async function loadKBList() {
+            try {
+                const response = await fetch('/api/kb/list');
+                const data = await response.json();
+                if (data.status === 'success') {
+                    renderKBTable(data.data);
+                } else {
+                    logMessage(`加载知识库列表失败: ${data.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('加载知识库列表失败，请检查后端服务。', 'ERROR');
+            }
+        }
+        
+        // 2. 渲染知识库表格
+        function renderKBTable(kbList) {
+            const tbody = document.getElementById('kb-list-table');
+            tbody.innerHTML = '';
+            document.getElementById('kb-count').textContent = kbList.length;
+
+            kbList.forEach(item => {
+                const row = tbody.insertRow();
+                
+                let tierClass = '';
+                if (item.usage_tier === 'mandatory') tierClass = 'kb-tier-mandatory';
+                if (item.usage_tier === 'optional') tierClass = 'kb-tier-optional';
+                if (item.usage_tier === 'disabled') tierClass = 'kb-tier-disabled';
+
+                row.insertCell().textContent = item.filename;
+                row.insertCell().textContent = item.description || 'N/A';
+                row.insertCell().textContent = item.applicable_types || 'N/A';
+                
+                const tierCell = row.insertCell();
+                tierCell.innerHTML = `<span class="${tierClass}">${item.usage_tier}</span>`;
+                
+                const selectorCell = row.insertCell();
+                selectorCell.textContent = item.is_selector_input ? '是' : '否';
+                selectorCell.style.color = item.is_selector_input ? '#007a5a' : '#6c757d';
+
+                const actionCell = row.insertCell();
+                const editBtn = document.createElement('button');
+                editBtn.textContent = '编辑元数据';
+                editBtn.className = 'btn-outline text-sm px-3 py-1';
+                editBtn.onclick = () => openMetadataModal(item);
+                actionCell.appendChild(editBtn);
+            });
+        }
+
+        // 3. 打开元数据编辑模态框
+        function openMetadataModal(item) {
+            document.getElementById('modal-filename').textContent = item.filename;
+            document.getElementById('modal-original-filename').value = item.filename;
+            document.getElementById('modal-description').value = item.description || '';
+            document.getElementById('modal-applicable-types').value = item.applicable_types || '';
+            
+            // 选中对应的 usage_tier
+            document.querySelectorAll('#modal-usage-tier input').forEach(radio => {
+                radio.checked = radio.value === item.usage_tier;
+            });
+            
+            // 设置 is_selector_input
+            document.getElementById('modal-is-selector-input').checked = item.is_selector_input;
+            
+            document.getElementById('metadata-modal').classList.remove('hidden');
+        }
+
+        // 4. 处理文件上传
+        document.getElementById('kb-upload-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            
+            try {
+                const response = await fetch('/api/kb/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                if (result.status === 'success') {
+                    logMessage(result.message, 'SUCCESS');
+                    loadKBList(); // 上传成功后刷新列表
+                } else {
+                    logMessage(`上传失败: ${result.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('上传请求失败。', 'ERROR');
+                console.error(error);
+            }
+        });
+
+        // 5. 处理元数据表单提交
+        document.getElementById('metadata-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const payload = {
+                original_filename: document.getElementById('modal-original-filename').value,
+                description: document.getElementById('modal-description').value,
+                applicable_types: document.getElementById('modal-applicable-types').value,
+                usage_tier: document.querySelector('#modal-usage-tier input:checked').value,
+                is_selector_input: document.getElementById('modal-is-selector-input').checked
+            };
+            
+            try {
+                const response = await fetch('/api/kb/metadata', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                if (result.status === 'success') {
+                    logMessage(result.message, 'SUCCESS');
+                    closeModal('metadata-modal');
+                    loadKBList(); // 更新成功后刷新列表
+                } else {
+                    logMessage(`更新失败: ${result.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('更新请求失败。', 'ERROR');
+                console.error(error);
+            }
+        });
+
+        // --- 提示词管理逻辑 --- 
+
+        async function loadPromptList() {
+            try {
+                const response = await fetch('/api/prompts');
+                const data = await response.json();
+                if (data.status === 'success') {
+                    promptData = data.data;
+                    renderPromptList(promptData);
+                } else {
+                    logMessage(`加载提示词列表失败: ${data.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('加载提示词列表失败，请检查后端服务。', 'ERROR');
+            }
+        }
+
+        function renderPromptList(prompts) {
+            const container = document.getElementById('prompt-list-container');
+            container.innerHTML = '';
+
+            Object.entries(prompts).forEach(([key, value]) => {
+                const promptItem = document.createElement('div');
+                promptItem.className = 'card p-4 mb-4';
+                
+                promptItem.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <h4 class="text-md font-semibold text-primary">${key}</h4>
+                        <button onclick="openPromptModal('${key}')" class="btn-outline text-sm px-3 py-1">
+                            <i class="fa fa-pencil mr-1"></i>编辑
+                        </button>
+                    </div>
+                    <div class="bg-gray-50 rounded-md p-3 mb-3">
+                        <pre class="text-sm font-mono text-gray-700 overflow-x-auto">${value.substring(0, 200)}${value.length > 200 ? '...' : ''}</pre>
+                    </div>
+                    <div class="text-xs text-gray-500">
+                        ${value.length} 字符
+                    </div>
+                `;
+                
+                container.appendChild(promptItem);
+            });
+        }
+
+        function openPromptModal(key) {
+            document.getElementById('prompt-modal-key').textContent = key;
+            document.getElementById('prompt-modal-original-key').value = key;
+            document.getElementById('prompt-modal-content').value = promptData[key] || '';
+            document.getElementById('prompt-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('prompt-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const key = document.getElementById('prompt-modal-original-key').value;
+            const content = document.getElementById('prompt-modal-content').value;
+            
+            try {
+                const response = await fetch('/api/prompts', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: key, content: content })
+                });
+                
+                const result = await response.json();
+                if (result.status === 'success') {
+                    logMessage(result.message, 'SUCCESS');
+                    closeModal('prompt-modal');
+                    loadPromptList(); // 更新成功后刷新列表
+                } else {
+                    logMessage(`更新失败: ${result.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('更新请求失败。', 'ERROR');
+                console.error(error);
+            }
+        });
+
+        // --- 系统设置逻辑 --- 
+
+        async function loadSettings() {
+            try {
+                const response = await fetch('/api/settings');
+                const data = await response.json();
+                if (data.status === 'success') {
+                    const settings = data.data;
+                    document.getElementById('setting-enable-review').checked = settings.enable_review_agent;
+                    document.getElementById('setting-enable-consistency').checked = settings.enable_cross_month_consistency;
+                    document.getElementById('setting-max-rounds').value = settings.max_audit_rounds;
+                } else {
+                    logMessage(`加载设置失败: ${data.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('加载设置失败，请检查后端服务。', 'ERROR');
+            }
+        }
+
+        async function saveSettings() {
+            const settingsPayload = {
+                enable_review_agent: document.getElementById('setting-enable-review').checked,
+                enable_cross_month_consistency: document.getElementById('setting-enable-consistency').checked,
+                max_audit_rounds: parseInt(document.getElementById('setting-max-rounds').value)
+            };
+            
+            try {
+                const response = await fetch('/api/settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settingsPayload)
+                });
+                
+                const result = await response.json();
+                if (result.status === 'success') {
+                    logMessage(result.message, 'SUCCESS');
+                } else {
+                    logMessage(`保存失败: ${result.message}`, 'ERROR');
+                }
+            } catch (error) {
+                logMessage('保存请求失败。', 'ERROR');
+                console.error(error);
+            }
+        }
+
+        // --- 通用函数 --- 
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // 点击模态框外部关闭
+        window.onclick = function(event) {
+            const modals = document.querySelectorAll('.fixed.inset-0');
+            modals.forEach(modal => {
+                if (event.target === modal) {
+                    modal.classList.add('hidden');
+                }
+            });
+        }
+
+        // 页面加载时初始化
+        window.onload = function() {
+            loadTargets();
+            setInterval(pollStatus, API_POLLING_INTERVAL);
+            // 默认打开审计控制台Tab
+            openTab('audit-control');
+        };
+    </script>
+</body>
+</html>

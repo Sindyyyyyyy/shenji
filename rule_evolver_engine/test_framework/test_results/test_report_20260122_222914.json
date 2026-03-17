@@ -1,0 +1,88 @@
+{
+  "test_name": "峰谷平电价一致性校验",
+  "policy_file": "C:\\Users\\qq344.PC-20230917GJOE\\Documents\\工作\\广州局审计项目\\UI原型\\批量审计demo\\rule_evolver_engine\\test_framework\\test_cases\\simple_test_policy.md",
+  "timestamp": "2026-01-22T22:25:46.978704",
+  "success": false,
+  "stages": {
+    "create_session": "success",
+    "upload_policy": "success",
+    "start_analysis": "success",
+    "send_dialogue": "success",
+    "code_analysis": "success"
+  },
+  "code_quality": {
+    "code_length": 3064,
+    "checks": {
+      "forbidden_variables": {
+        "found": [],
+        "count": 0,
+        "passed": true
+      },
+      "hardcoded_columns": {
+        "found": [],
+        "count": 0,
+        "passed": true
+      },
+      "safe_dict_access": {
+        "safe_count": 5,
+        "unsafe_accesses": [],
+        "is_safe": true,
+        "passed": true
+      },
+      "findings_format": {
+        "total_findings": 0,
+        "valid_findings": 0,
+        "invalid_findings": [],
+        "passed": false
+      },
+      "variable_usage": {
+        "total_vars": 31,
+        "unknown_vars": [
+          "row",
+          "tp",
+          "kw",
+          "calculate_product",
+          "peak_energy",
+          "theoretical_price",
+          "period_name",
+          "idx",
+          "bill_total_energy",
+          "base_price",
+          "period_multiplier",
+          "flat_rows",
+          "energy",
+          "first_flat",
+          "abs_diff_energy",
+          "fee_bill",
+          "flat_energy",
+          "calculate_sum",
+          "sharp_energy",
+          "total_calculated_energy",
+          "mult",
+          "theoretical_fee",
+          "valley_energy",
+          "abs_err_fee"
+        ],
+        "used_allowed_vars": [
+          "col_fee_dg",
+          "df",
+          "profile",
+          "pd",
+          "findings",
+          "col_energy",
+          "col_time_period"
+        ],
+        "has_unknown": true,
+        "passed": false
+      }
+    },
+    "score": 60.0,
+    "passed_checks": 3,
+    "total_checks": 5,
+    "all_passed": false
+  },
+  "final_code": "# === 规则1：峰谷平电量加总一致性校验 ===\nsharp_energy = profile.get('尖电量', 0.0) or 0.0\npeak_energy = profile.get('峰电量', 0.0) or 0.0\nflat_energy = profile.get('平电量', 0.0) or 0.0\nvalley_energy = profile.get('谷电量', 0.0) or 0.0\n\n# 使用 calculate_sum 确保加法精度\ntotal_calculated_energy = calculate_sum(numbers=[sharp_energy, peak_energy, flat_energy, valley_energy])\n\nbill_total_energy = profile.get('有功总电量', 0.0) or 0.0\nabs_diff_energy = abs(bill_total_energy - total_calculated_energy)\n\nif abs_diff_energy > 0.01:\n    findings.append({\n        'item': '峰谷平电量加总一致性',\n        'policy_basis': '总电量应等于尖电量+峰电量+平电量+谷电量',\n        'finding': f'档案总电量为{bill_total_energy}kWh，但各时段电量之和为{total_calculated_energy}kWh，偏差{abs_diff_energy:.4f}kWh超出允许误差±0.01kWh',\n        'conclusion': '存在风险',\n        'bill_value': str(bill_total_energy),\n        'calculated_value': str(total_calculated_energy)\n    })\n\n# === 规则2：代购电费分时计算正确性校验 ===\n# 第一步：提取平段实际代购电价（作为基准价）\nbase_price = None\nflat_rows = df[\n    (df[col_time_period].str.contains('平|平段|Flat', case=False, na=False)) &\n    (df[col_energy].notna()) & (df[col_fee_dg].notna()) & (df[col_energy] != 0)\n]\nif not flat_rows.empty:\n    # 取首行（多行时默认以首个有效平段为准；若需全量校验可扩展，此处按最小完备性设计）\n    first_flat = flat_rows.iloc[0]\n    if first_flat[col_energy] != 0:\n        base_price = first_flat[col_fee_dg] / first_flat[col_energy]\n\n# 若未获取到有效平段电价，跳过本规则（无法锚定基准，视为数据不全，不报错）\nif base_price is not None:\n    # 定义时段倍率映射（支持常见中文/英文/符号变体）\n    period_multiplier = {}\n    for idx, row in df.iterrows():\n        tp = str(row[col_time_period]).strip() if pd.notna(row[col_time_period]) else \"\"\n        mult = None\n        if any(kw in tp for kw in ['尖峰', '尖', 'Peak+', 'Peak Up']):\n            mult = 1.63\n        elif any(kw in tp for kw in ['高峰', '峰', 'Peak', 'High']):\n            mult = 1.20\n        elif any(kw in tp for kw in ['平段', '平', 'Flat', 'Normal']):\n            mult = 1.00\n        elif any(kw in tp for kw in ['低谷', '谷', 'Valley', 'Low']):\n            mult = 0.42\n        if mult is not None:\n            period_multiplier[idx] = mult\n\n    # 对每个匹配时段行校验\n    for idx, mult in period_multiplier.items():\n        row = df.iloc[idx]\n        energy = row[col_energy]\n        fee_bill = row[col_fee_dg]\n        \n        if pd.isna(energy) or pd.isna(fee_bill) or energy == 0:\n            continue\n\n        # 理论代购电价 = 基准价 × 倍率\n        theoretical_price = base_price * mult\n        # 理论电费 = 电量 × 理论代购电价\n        theoretical_fee = calculate_product(numbers=[energy, theoretical_price])\n        abs_err_fee = abs(fee_bill - theoretical_fee)\n\n        if abs_err_fee > 0.01:\n            period_name = str(df.iloc[idx][col_time_period]).strip()\n            findings.append({\n                'item': '代购电费分时计算正确性',\n                'policy_basis': '各时段代购电费 = 电量 × 基准价 × 对应浮动倍率（尖1.63/峰1.20/平1.00/谷0.42）',\n                'finding': f'第{idx}行{period_name}时段：电量{energy}kWh，账单代购电费{fee_bill}元，理论应为{theoretical_fee:.4f}元，偏差{abs_err_fee:.4f}元',\n                'conclusion': '存在风险',\n                'bill_value': str(fee_bill),\n                'calculated_value': str(theoretical_fee)\n            })",
+  "errors": [
+    "测试异常: 404 Client Error: NOT FOUND for url: http://localhost:5001/api/session/status"
+  ]
+}

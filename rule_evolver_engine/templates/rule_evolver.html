@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>规则演进引擎 - 交互式规则开发</title>
+    <style>
+        :root {
+            --bg-1: #0a1a2a;          /* 深蓝工业底色 */
+            --bg-2: #122a3d;          /* 中层蓝灰 */
+            --bg-3: #1a3a4e;          /* 浅层蓝灰 */
+            --accent-1: #1e88e5;      /* 电力蓝 */
+            --accent-2: #00acc1;      /* 变电站青 */
+            --accent-3: #4db6ac;      /* 安全水绿 */
+            --text-1: #e0f7fa;        /* 浅青白文本 */
+            --text-2: #b0bec5;        /* 中灰文本 */
+            --muted: #78909c;         /* 灰蓝 muted 色 */
+            --success: #43a047;       /* 安全绿 */
+            --danger: #f44336;        /* 警报红 */
+            --warning: #ff9800;       /* 警告橙 */
+            --card: rgba(255, 255, 255, 0.07);
+            --border: rgba(255, 255, 255, 0.1);
+            --shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+            --glow: 0 0 40px rgba(30, 136, 229, 0.15);  /* 电力蓝光晕 */
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            font-family: "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+            background:
+                radial-gradient(1200px 600px at 10% -10%, rgba(30, 136, 229, 0.35), transparent 60%),
+                radial-gradient(1200px 600px at 90% 0%, rgba(0, 172, 193, 0.25), transparent 60%),
+                linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 45%, var(--bg-3) 100%);
+            color: var(--text-1);
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            border-radius: 24px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow), var(--glow);
+            overflow: hidden;
+            backdrop-filter: blur(12px);
+        }
+
+        /* Header */
+        .header {
+            position: relative;
+            padding: 32px 40px 36px;
+            background:
+                radial-gradient(800px 200px at 20% 0%, rgba(30, 136, 229, 0.35), transparent 70%),
+                linear-gradient(120deg, rgba(30, 136, 229, 0.25), rgba(0, 172, 193, 0.2));
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .brand-left h1 {
+            font-size: 2rem;
+            letter-spacing: 0.5px;
+        }
+
+        .brand-left p {
+            color: var(--text-2);
+            margin-top: 6px;
+        }
+
+        .brand-badge {
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            color: #ffffff;
+            background: linear-gradient(90deg, #1e88e5, #00acc1);
+            font-weight: 700;
+        }
+
+        .stats {
+            display: flex;
+            gap: 18px;
+            margin-top: 18px;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            min-width: 160px;
+        }
+        .stat .label {
+            font-size: 12px;
+            color: var(--muted);
+        }
+        .stat .value {
+            font-size: 16px;
+            margin-top: 4px;
+            font-weight: 700;
+        }
+
+        /* Progress */
+        .progress-bar {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            padding: 18px 28px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .progress-step {
+            position: relative;
+            text-align: center;
+            padding: 10px 8px 14px;
+            border-radius: 14px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid transparent;
+            transition: all 0.3s ease;
+            color: var(--muted);
+        }
+
+        .progress-step::before {
+            content: attr(data-step);
+            display: block;
+            width: 36px;
+            height: 36px;
+            line-height: 36px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.08);
+            margin: 0 auto 8px;
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .progress-step.active {
+            color: var(--text-1);
+            border-color: rgba(124, 58, 237, 0.6);
+            box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.2);
+        }
+        .progress-step.active::before {
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+            color: #fff;
+        }
+
+        .progress-step.completed {
+            color: #86efac;
+            border-color: rgba(34, 197, 94, 0.6);
+        }
+        .progress-step.completed::before {
+            background: linear-gradient(135deg, #16a34a, #22c55e);
+            color: #fff;
+            content: "✓";
+        }
+
+        /* Content */
+        .content {
+            padding: 32px 40px 40px;
+            min-height: 500px;
+        }
+
+        .stage {
+            display: none;
+        }
+        .stage.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+            font-size: 1.25rem;
+        }
+        .section-title .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.4);
+        }
+
+        /* Cards */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+        }
+
+        /* Upload */
+        .upload-zone {
+            border: 2px dashed rgba(124, 58, 237, 0.7);
+            border-radius: 18px;
+            padding: 48px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255,255,255,0.04);
+        }
+        .upload-zone:hover {
+            border-color: rgba(34, 211, 238, 0.8);
+            box-shadow: 0 0 30px rgba(34, 211, 238, 0.15);
+        }
+        .upload-zone.dragover {
+            border-color: rgba(34, 197, 94, 0.9);
+            background: rgba(34, 197, 94, 0.08);
+        }
+        .upload-icon {
+            font-size: 3.5em;
+            margin-bottom: 12px;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 26px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 700;
+        }
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            color: #0f172a;
+            background: linear-gradient(135deg, #22d3ee, #a78bfa);
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(34, 211, 238, 0.2);
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.15);
+            color: var(--text-1);
+            border: 1px solid var(--border);
+        }
+        .btn-success { background: #22c55e; color: #0f172a; }
+        .btn-danger { background: #ef4444; color: white; }
+
+        .actions {
+            margin-top: 22px;
+            text-align: center;
+        }
+        .actions .btn {
+            margin: 6px 6px;
+        }
+
+        .info-box {
+            background: rgba(0, 172, 193, 0.08);
+            border: 1px solid rgba(0, 172, 193, 0.2);
+            padding: 14px;
+            margin-bottom: 16px;
+            border-radius: 12px;
+        }
+
+        /* Chat */
+        .chat-container {
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            height: 520px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: rgba(255,255,255,0.03);
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px;
+        }
+        .message {
+            margin-bottom: 14px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            max-width: 85%;
+            word-wrap: break-word;
+        }
+        .message.assistant {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--border);
+            margin-right: auto;
+        }
+        .message.user {
+            background: linear-gradient(135deg, rgba(30, 136, 229, 0.9), rgba(0, 172, 193, 0.7));
+            color: white;
+            margin-left: auto;
+        }
+
+        .chat-input-area {
+            display: flex;
+            padding: 14px;
+            border-top: 1px solid var(--border);
+            background: rgba(0,0,0,0.2);
+        }
+        .chat-input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 15px;
+            margin-right: 10px;
+            background: rgba(255,255,255,0.06);
+            color: var(--text-1);
+        }
+
+        .code-editor {
+            width: 100%;
+            min-height: 420px;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            font-family: "Consolas", "Monaco", monospace;
+            font-size: 13px;
+            background: rgba(255,255,255,0.05);
+            color: #e2e8f0;
+        }
+
+        .test-result {
+            margin-top: 18px;
+            padding: 18px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        .test-result.success {
+            background: rgba(67, 160, 71, 0.12);
+            border-color: rgba(67, 160, 71, 0.6);
+            color: #c8e6c9;
+        }
+
+        .test-result.error {
+            background: rgba(244, 67, 54, 0.12);
+            border-color: rgba(244, 67, 54, 0.6);
+            color: #ffcdd2;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 3px solid rgba(255,255,255,.2);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .markdown-content {
+            line-height: 1.8;
+            color: var(--text-2);
+        }
+        .markdown-content h3 {
+            color: #81d4fa;  /* 浅电力蓝 */
+            margin-top: 16px;
+            margin-bottom: 8px;
+        }
+        .markdown-content ul { margin-left: 18px; }
+        .markdown-content pre {
+            background: rgba(0,0,0,0.35);
+            padding: 12px;
+            border-radius: 10px;
+            overflow-x: auto;
+        }
+
+        .hidden { display: none !important; }
+
+        .review-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        @media (min-width: 900px) {
+            .review-grid { grid-template-columns: 1fr 1fr; }
+        }
+
+        .review-card {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+            background: rgba(255,255,255,0.04);
+        }
+        .review-card h3 {
+            color: #80deea;
+            margin-bottom: 8px;
+        }
+
+        .field-list {
+            margin-left: 18px;
+            line-height: 1.8;
+        }
+
+        .warning-text {
+            color: #ffb74d;  /* 浅警告橙 */
+            margin-top: 8px;
+            font-size: 0.95em;
+        }
+
+        .subsection-title {
+            margin: 8px 0 6px;
+            font-weight: bold;
+            color: #b3e5fc;
+        }
+
+        /* Responsive */
+        @media (max-width: 720px) {
+            body { padding: 12px; }
+            .content { padding: 22px; }
+            .progress-bar { grid-template-columns: 1fr 1fr; }
+            .progress-step { font-size: 12px; }
+            .brand-left h1 { font-size: 1.5rem; }
+            .chat-container { height: 460px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="brand">
+                <div class="brand-left">
+                    <h1>🚀 规则演进引擎</h1>
+                    <p>智能化、交互式的审计规则开发平台</p>
+                </div>
+                <div class="brand-right">
+                    <span class="brand-badge">AI Rule Studio</span>
+                </div>
+            </div>
+
+            <div class="stats">
+                <div class="stat">
+                    <div class="label">引擎状态</div>
+                    <div class="value">在线 · 就绪</div>
+                </div>
+                <div class="stat">
+                    <div class="label">自动化流程</div>
+                    <div class="value">生成 · 测试 · 修复</div>
+                </div>
+                <div class="stat">
+                    <div class="label">当前模式</div>
+                    <div class="value">交互式规则开发</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress-step active" data-step="1" id="step-upload">上传政策</div>
+            <div class="progress-step" data-step="2" id="step-analysis">政策分析</div>
+            <div class="progress-step" data-step="3" id="step-dialogue">规则讨论</div>
+            <div class="progress-step" data-step="4" id="step-codegen">代码生成</div>
+            <div class="progress-step" data-step="5" id="step-review">审核确认</div>
+        </div>
+
+        <div class="content">
+            <!-- 阶段1：上传政策 -->
+            <div class="stage active" id="stage-upload">
+                <div class="section-title"><span class="dot"></span>📁 上传政策文件</div>
+                <div class="upload-zone" id="upload-zone">
+                    <div class="upload-icon">📄</div>
+                    <h3>拖拽文件到此处或点击选择</h3>
+                    <p style="margin-top: 8px; color: var(--muted);">支持 .md 格式，最大 16MB</p>
+                </div>
+                <input type="file" id="file-input" accept=".md" style="display: none;">
+                <div id="file-info" class="info-box hidden" style="margin-top: 16px;">
+                    <strong>已选择文件：</strong><span id="filename"></span>
+                </div>
+                <div class="actions">
+                    <button class="btn btn-primary" id="btn-upload" disabled>开始分析</button>
+                </div>
+            </div>
+
+            <!-- 阶段2：政策分析 -->
+            <div class="stage" id="stage-analysis">
+                <div class="section-title"><span class="dot"></span>🔍 政策分析</div>
+                <div id="analysis-result" class="markdown-content card"></div>
+                <div class="actions">
+                    <button class="btn btn-primary" id="btn-start-dialogue">开始讨论规则设计</button>
+                </div>
+            </div>
+
+            <!-- 阶段3：规则讨论 -->
+            <div class="stage" id="stage-dialogue">
+                <div class="section-title"><span class="dot"></span>💬 规则讨论</div>
+
+                <div class="info-box" style="background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.35);">
+                    <strong>🤖 AI 的初步建议（供参考）：</strong>
+                    <div id="ai-initial-proposal" class="markdown-content" style="margin-top: 10px; max-height: 300px; overflow-y: auto;"></div>
+                </div>
+
+                <div class="info-box">
+                    <strong>提示：</strong>您可以与 AI 讨论规则的设计细节。满意后点击“批准生成代码”。
+                </div>
+
+                <div class="chat-container">
+                    <div class="chat-messages" id="chat-messages"></div>
+                    <div class="chat-input-area">
+                        <input type="text" class="chat-input" id="chat-input" placeholder="输入您的想法或建议...">
+                        <button class="btn btn-primary" id="btn-send-message">发送</button>
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button class="btn btn-success" id="btn-approve">✓ 批准生成代码</button>
+                </div>
+            </div>
+
+            <!-- 阶段4：代码生成 -->
+            <div class="stage" id="stage-codegen">
+                <div class="section-title"><span class="dot"></span>⚙️ 代码生成与测试</div>
+                <div id="codegen-status" class="card">
+                    <p style="text-align: center; font-size: 1.1em;">
+                        <span class="loading"></span> 正在生成代码并自动测试...
+                    </p>
+                    <div class="info-box" style="margin-top: 16px;">
+                        <strong>🔄 自动化流程：</strong>
+                        <ul style="margin-top: 10px; line-height: 2;">
+                            <li>✓ 步骤1：根据规则建议生成 Python 代码</li>
+                            <li>✓ 步骤2：在沙盒环境中测试代码</li>
+                            <li>✓ 步骤3：如果测试失败，AI 自动分析错误</li>
+                            <li>✓ 步骤4：AI 修正代码并重新测试（最多5次）</li>
+                            <li>✓ 步骤5：测试通过后返回最终代码</li>
+                        </ul>
+                        <p style="margin-top: 12px; color: var(--muted); font-size: 0.9em;">
+                            ⏱️ 此过程可能需要 1-3 分钟，请耐心等待...
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 阶段5：审核确认 -->
+            <div class="stage" id="stage-review">
+                <div class="section-title"><span class="dot"></span>✅ 审核确认</div>
+                <div class="info-box">
+                    <strong>规则名称：</strong><span id="rule-name"></span><br>
+                    <strong>规则描述：</strong><span id="rule-description"></span><br>
+                    <strong>优先级：</strong><span id="rule-priority"></span>
+                </div>
+
+                <div class="review-grid">
+                    <div class="review-card">
+                        <h3>🧾 审计逻辑说明（面向审计人员）</h3>
+                        <div id="rule-explanation" class="markdown-content">暂无说明</div>
+                    </div>
+                    <div class="review-card">
+                        <h3>⚠️ 缺失字段提示</h3>
+                        <div id="missing-fields">未检测到缺失字段</div>
+                        <div id="missing-warning" class="warning-text"></div>
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 24px; margin-bottom: 10px;">生成的代码：</h3>
+                <textarea class="code-editor" id="code-editor"></textarea>
+
+                <div id="test-result-container"></div>
+
+                <div class="actions">
+                    <button class="btn btn-primary" id="btn-retest">重新测试</button>
+                    <button class="btn btn-success" id="btn-download">下载规则</button>
+                    <button class="btn btn-secondary" id="btn-restart">开始新规则</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 保持你现有的 marked 依赖 -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        let sessionId = null;
+        let currentStage = 'upload';
+        let selectedFile = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async () => {
+            // 创建会话
+            const response = await fetch('/api/session/create', { method: 'POST' });
+            const data = await response.json();
+            sessionId = data.session_id;
+            console.log('Session created:', sessionId);
+
+            // 设置事件监听
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            // 文件上传区域
+            const uploadZone = document.getElementById('upload-zone');
+            const fileInput = document.getElementById('file-input');
+
+            uploadZone.addEventListener('click', () => fileInput.click());
+            uploadZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadZone.classList.add('dragover');
+            });
+            uploadZone.addEventListener('dragleave', () => {
+                uploadZone.classList.remove('dragover');
+            });
+            uploadZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFileSelect(files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFileSelect(e.target.files[0]);
+                }
+            });
+
+            // 按钮事件
+            document.getElementById('btn-upload').addEventListener('click', startAnalysis);
+            document.getElementById('btn-start-dialogue').addEventListener('click', startDialogue);
+            document.getElementById('btn-send-message').addEventListener('click', sendMessage);
+            document.getElementById('chat-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') sendMessage();
+            });
+            document.getElementById('btn-approve').addEventListener('click', approveProposal);
+            document.getElementById('btn-retest').addEventListener('click', retestCode);
+            document.getElementById('btn-download').addEventListener('click', downloadRule);
+            document.getElementById('btn-restart').addEventListener('click', () => location.reload());
+        }
+
+        function handleFileSelect(file) {
+            if (!file.name.endsWith('.md')) {
+                alert('请选择 .md 文件');
+                return;
+            }
+
+            selectedFile = file;
+            document.getElementById('filename').textContent = file.name;
+            document.getElementById('file-info').classList.remove('hidden');
+            document.getElementById('btn-upload').disabled = false;
+        }
+
+        async function startAnalysis() {
+            if (!selectedFile) return;
+
+            // 上传文件
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            const uploadResp = await fetch('/api/policy/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!uploadResp.ok) {
+                alert('文件上传失败');
+                return;
+            }
+
+            // 开始分析
+            switchStage('analysis');
+            document.getElementById('analysis-result').innerHTML = '<p style="text-align:center"><span class="loading"></span> 分析中...</p>';
+
+            const analysisResp = await fetch('/api/analysis/start', { method: 'POST' });
+            const data = await analysisResp.json();
+
+            if (data.success) {
+                const analysisHtml = marked.parse(data.analysis);
+                document.getElementById('analysis-result').innerHTML = analysisHtml;
+                // 保存分析结果以便在对话阶段显示
+                window.initialAnalysis = analysisHtml;
+            } else {
+                alert('分析失败：' + data.error);
+            }
+        }
+
+        function startDialogue() {
+            // 保留AI初稿并进入对话阶段
+            document.getElementById('ai-initial-proposal').innerHTML = window.initialAnalysis || '无分析结果';
+            switchStage('dialogue');
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+
+            if (!message) return;
+
+            // 显示用户消息
+            addChatMessage('user', message);
+            input.value = '';
+
+            // 发送到服务器
+            const response = await fetch('/api/dialogue/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                addChatMessage('assistant', data.response);
+            } else {
+                alert('发送失败：' + data.error);
+            }
+        }
+
+        function addChatMessage(role, content) {
+            const messagesContainer = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            messageDiv.innerHTML = role === 'assistant' ? marked.parse(content) : content;
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        async function approveProposal() {
+            const lastAssistantMessage = Array.from(document.querySelectorAll('.message.assistant'))
+                .pop()?.textContent || '';
+
+            switchStage('codegen');
+
+            const response = await fetch('/api/dialogue/approve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ proposal: lastAssistantMessage })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                // 显示生成的代码和调试信息
+                document.getElementById('rule-name').textContent = data.rule.name;
+                document.getElementById('rule-description').textContent = data.rule.description;
+
+                const attempts = data.attempts || 1;
+                const attemptText = attempts === 1 ?
+                    '（一次性通过！✨）' :
+                    `（经过 ${attempts} 次自动调试后通过 🔧）`;
+                document.getElementById('rule-priority').textContent = data.rule.priority + ' ' + attemptText;
+
+                document.getElementById('code-editor').value = data.rule.code;
+
+                renderExplanation(data.rule.explanation);
+                displayTestResult(data.test_result);
+                switchStage('review');
+            } else {
+                document.getElementById('codegen-status').innerHTML = `
+                    <div class="test-result error">
+                        <h3>❌ 代码生成失败</h3>
+                        <p>${data.error}</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function retestCode() {
+            const updatedCode = document.getElementById('code-editor').value;
+
+            const response = await fetch('/api/code/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code: updatedCode })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                displayTestResult(data.test_result);
+            } else {
+                alert('测试失败：' + data.error);
+            }
+        }
+
+        function renderExplanation(text) {
+            const el = document.getElementById('rule-explanation');
+            if (!text) {
+                el.textContent = '暂无说明';
+                return;
+            }
+            if (window.marked) {
+                el.innerHTML = marked.parse(text);
+            } else {
+                el.textContent = text;
+            }
+        }
+
+        function renderMissingFields(result) {
+            const el = document.getElementById('missing-fields');
+            const warningEl = document.getElementById('missing-warning');
+
+            const raw = result?.missing_fields || result?.virtual_usage || [];
+            const list = normalizeFieldList(raw);
+
+            const missingValueRaw = result?.missing_value_fields || [];
+            const list2 = normalizeMeaningList(missingValueRaw);
+
+            if (list.length === 0 && list2.length === 0) {
+                el.textContent = '未检测到缺失字段';
+            } else {
+                let html = '';
+
+                if (list.length > 0) {
+                    html += `<div class="subsection-title">字段缺失（使用虚拟值）</div>`;
+                    html += '<ul class="field-list">' + list.map(x => `<li>${escapeHtml(x)}</li>`).join('') + '</ul>';
+                }
+
+                if (list2.length > 0) {
+                    html += `<div class="subsection-title">无目标取值字段</div>`;
+                    html += '<ul class="field-list">' + list2.map(x => `<li>${escapeHtml(x)}</li>`).join('') + '</ul>';
+                }
+
+                el.innerHTML = html;
+            }
+
+            if (result?.warning) {
+                warningEl.textContent = result.warning;
+            } else {
+                warningEl.textContent = '';
+            }
+        }
+
+        function normalizeFieldList(raw) {
+            const out = [];
+            if (Array.isArray(raw)) {
+                raw.forEach(item => {
+                    let name = '';
+                    if (typeof item === 'string') {
+                        name = item;
+                    } else if (item && typeof item === 'object') {
+                        name = item.field || item.column || item.col || item.name || item.col_name || item.column_name || '';
+                        if (!name) name = JSON.stringify(item);
+                    } else {
+                        name = String(item);
+                    }
+                    if (name && !out.includes(name)) out.push(name);
+                });
+            } else if (raw && typeof raw === 'object') {
+                Object.keys(raw).forEach(k => {
+                    if (!out.includes(k)) out.push(k);
+                });
+            }
+            return out;
+        }
+
+        function normalizeMeaningList(raw) {
+            const out = [];
+            if (Array.isArray(raw)) {
+                raw.forEach(item => {
+                    if (typeof item === 'string') {
+                        if (item && !out.includes(item)) out.push(item);
+                    } else if (item && typeof item === 'object') {
+                        const field = item.field || item.column || item.col || item.name || '';
+                        const meaning = item.meaning || item.desc || item.reason || '';
+                        let text = '';
+                        if (field && meaning) {
+                            text = `${field} — ${meaning}`;
+                        } else if (field) {
+                            text = field;
+                        } else if (meaning) {
+                            text = meaning;
+                        } else {
+                            text = JSON.stringify(item);
+                        }
+                        if (text && !out.includes(text)) out.push(text);
+                    } else if (item) {
+                        const text = String(item);
+                        if (!out.includes(text)) out.push(text);
+                    }
+                });
+            }
+            return out;
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function displayTestResult(result) {
+            const container = document.getElementById('test-result-container');
+            const className = result.success ? 'success' : 'error';
+            const icon = result.success ? '✅' : '❌';
+
+            container.innerHTML = `
+                <div class="test-result ${className}">
+                    <h3>${icon} 测试${result.success ? '通过' : '失败'}</h3>
+                    ${result.success ?
+                        `<p>发现 ${result.findings_count} 条审计结果</p>` :
+                        `<p><strong>错误：</strong>${result.error}</p>
+                         <pre>${result.traceback || ''}</pre>`
+                    }
+                </div>
+            `;
+
+            renderMissingFields(result);
+        }
+
+        function downloadRule() {
+            window.location.href = '/api/code/download';
+        }
+
+        function switchStage(stage) {
+            // 隐藏所有阶段
+            document.querySelectorAll('.stage').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.progress-step').forEach(s => s.classList.remove('active', 'completed'));
+
+            // 显示目标阶段
+            document.getElementById(`stage-${stage}`).classList.add('active');
+            document.getElementById(`step-${stage}`).classList.add('active');
+
+            // 标记已完成的步骤
+            const stages = ['upload', 'analysis', 'dialogue', 'codegen', 'review'];
+            const currentIndex = stages.indexOf(stage);
+            for (let i = 0; i < currentIndex; i++) {
+                document.getElementById(`step-${stages[i]}`).classList.add('completed');
+            }
+
+            currentStage = stage;
+        }
+    </script>
+</body>
+</html>

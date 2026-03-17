@@ -1,0 +1,17 @@
+{
+  "test_name": "峰谷平电价一致性校验",
+  "policy_file": "C:\\Users\\qq344.PC-20230917GJOE\\Documents\\工作\\广州局审计项目\\UI原型\\批量审计demo\\rule_evolver_engine\\test_framework\\test_cases\\simple_test_policy.md",
+  "timestamp": "2026-01-22T21:57:25.418227",
+  "success": false,
+  "stages": {
+    "create_session": "success",
+    "upload_policy": "success",
+    "start_analysis": "success",
+    "send_dialogue": "success"
+  },
+  "code_quality": null,
+  "final_code": null,
+  "errors": [
+    "测试异常: 404 Client Error: NOT FOUND for url: http://localhost:5001/api/session/status"
+  ]
+}

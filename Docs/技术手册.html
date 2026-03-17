@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM多智能体电费审计系统 技术手册</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f9;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1, h2, h3, h4 {
+            color: #0056b3;
+            padding-bottom: 5px;
+            margin-top: 25px;
+        }
+        h1 {
+            border-bottom: 3px solid #0056b3;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        h2 {
+            border-bottom: 2px solid #e0e0e0;
+        }
+        h4 {
+            color: #333;
+            font-weight: 600;
+            border-left: 5px solid #0056b3;
+            padding-left: 10px;
+        }
+        code {
+            background-color: #eee;
+            padding: 2px 4px;
+            border-radius: 4px;
+            font-family: Consolas, monospace;
+        }
+        pre {
+            background-color: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-family: Consolas, monospace;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background-color: #f2f2f2;
+            color: #333;
+        }
+        .module-summary {
+            background-color: #e6f7ff;
+            border-left: 5px solid #3399ff;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        .method-signature {
+            font-weight: bold;
+            color: #8b0000;
+        }
+        .mermaid {
+            margin: 20px 0;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: #fff;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>LLM多智能体电费审计系统 技术手册</h1>
+
+    <div class="module-summary">
+        <p><strong>项目概述：</strong> 本系统是一个基于 LLM 多智能体协作与动态脚本规则引擎双模驱动的电费审计平台。系统支持 <strong>LLM 智能模式</strong>（通过智能体协作实现深度推理与自我纠错）和 <strong>RULE 规则模式</strong>（通过由 <code>dynamic_rules.json</code> 驱动的动态脚本引擎实现高性能、高扩展性的深度审计）。核心机制在于<strong>逻辑与代码分离</strong>、<strong>双模切换</strong>、<strong>可视化规则管理</strong>、<strong>穿透式风险识别</strong>以及<strong>高保真 PDF 研报导出</strong>。</p>
+        <p><strong>目标读者：</strong> 负责系统开发、维护和故障排除的工程师。</p>
+        <p><strong>Cline AI 开发者注意：</strong> 如果您是使用 Cline 或其他 AI 编程助手进行开发，请务必先阅读项目根目录下的 <code>agents.md</code> 文件，了解核心架构和 Prompt 解析约束。</p>
+    </div>
+
+    <h2>1. 系统架构与模块依赖</h2>
+
+    <p>系统包含两个独立部署的子系统：<strong>主审计系统</strong>（端口 5000）和<strong>规则演进引擎</strong>（端口 5001）。主审计系统采用经典的三层架构：数据层、逻辑层和控制层，并通过 Flask 模块提供 Web 接口。</p>
+
+    <h3>1.1 主审计系统架构</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>模块文件</th>
+                <th>核心职责</th>
+                <th>主要机制/依赖</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td data-label="模块文件"><code>comprehensive_visualizer.py</code></td>
+                <td data-label="核心职责">异常检测可视化引擎：生成 V6.8 深度诊断报告，支持 8 维度雷达图、全量置信度分布及微观证据链。提供 <code>--no-cache</code> 命令行参数控制检测逻辑。</td>
+                <td data-label="主要机制/依赖"><code>plotly</code>, <code>playwright</code>, <code>AnomalyDetector</code></td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>pdf_generator.py</code></td>
+                <td data-label="核心职责">标准版PDF报告生成器：使用matplotlib直接生成PDF，A4横向（11.69x8.27英寸），最小字体6.5pt，适合快速预览和电子阅读。</td>
+                <td data-label="主要机制/依赖"><code>matplotlib</code>, <code>PdfPages</code></td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>pdf_generator_v2.py</code></td>
+                <td data-label="核心职责">专业版PDF报告生成器：扩大画布至16x11英寸，横向布局，最小字体10.5pt，显示全年12个月数据，适合数据分析和宽幅打印。统一使用仿宋_GB2312字体。</td>
+                <td data-label="主要机制/依赖"><code>matplotlib</code>, <code>PdfPages</code>, <code>GridSpec</code></td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>pdf_generator_v3_detailed.py</code></td>
+                <td data-label="核心职责">详细审计版PDF报告生成器（⭐推荐归档）：纵向A4画布（8.27x11.69英寸），包含详细目录、审计说明和核查清单。28页完整报告，每客户1页诊断，适合审计归档、正式报告和打印装订。统一使用仿宋_GB2312字体。</td>
+                <td data-label="主要机制/依赖"><code>matplotlib</code>, <code>PdfPages</code>, <code>GridSpec</code>, 时间戳文件名</td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>auditor_agent.py</code></td>
+                <td data-label="核心职责">智能体逻辑层：构造所有智能体的 Prompt，执行审计、复审和一致性校验。包含<strong>动态脚本规则引擎</strong>。</td>
+                <td data-label="主要机制/依赖"><code>dynamic_rules.json</code>, <code>exec()</code> 脚本化执行</td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>llm_client.py</code></td>
+                <td data-label="核心职责">LLM 通信接口，提供多配置切换和重试机制。</td>
+                <td data-label="主要机制/依赖">多 API 轮询、指数退避重试</td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>data_manager.py</code></td>
+                <td data-label="核心职责">数据抽象层：管理知识库、元数据、Prompt 模板和输入/输出路径。</td>
+                <td data-label="主要依赖"><code>pandas</code>, <code>configparser</code>, <code>json</code></td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>main_auditor.py</code></td>
+                <td data-label="核心职责">流程控制层：编排审计任务，管理自我纠错循环和报告生成流程。</td>
+                <td data-label="主要依赖"><code>llm_client</code>, <code>data_manager</code>, <code>auditor_agent</code></td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>export_reports.py</code></td>
+                <td data-label="核心职责">报告导出引擎：负责将动态报告转换为独立的 HTML 或 Word 文件，统一应用仿宋字体。</td>
+                <td data-label="主要依赖"><code>python-docx</code>, <code>flask</code></td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>app.py</code></td>
+                <td data-label="核心职责">Web 接口层：Flask 应用，处理 HTTP 请求、状态轮询、报告渲染及<strong>规则引擎可视化管理</strong>。</td>
+                <td data-label="主要依赖"><code>main_auditor</code>, <code>data_manager</code>, <code>flask</code></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>2. 核心机制图解</h2>
+
+    <h3>2.1 批量审计与自我纠错流程图 (Mermaid)</h3>
+    <p>该图展示了 <code>main_auditor.py</code> 中 <code>run_batch_audit_loop</code> 的核心逻辑。</p>
+    <div class="mermaid">
+        flowchart TD
+            A((开始)) --> B[第 N 轮审计];
+            B --> C[生成客户画像];
+            C --> D{发现跨月矛盾?};
+            
+            D -- 是 --> E[标记重审目标, 注入警告];
+            E --> B;
+            
+            D -- 否 --> F{达到最大轮次或一致?};
+            
+            F -- 否 --> B;
+            F -- 是 --> G((结束/生成总结报告));
+    </div>
+
+    <h3>2.2 核心数据流图 (Mermaid)</h3>
+    <p>该图展示了数据在不同模块和智能体之间的流动和转换。</p>
+    <div class="mermaid">
+        flowchart LR
+            I1[输入数据]
+            I2[知识库 配置]
+            
+            DM[DataManager]
+            KB[KBFilterAgent]
+            AUD[AuditorAgent]
+            REV[ReviewAgent]
+            CONS[ConsistencyAgent]
+            PARS[Parser]
+            
+            R_MD[初审报告 Markdown]
+            R_JSON[报告 JSON]
+            FINAL[最终报告]
+            
+            I1 --> DM
+            I2 --> DM
+            DM --> KB
+            KB --> AUD
+            AUD --> R_MD
+            R_MD --> PARS
+            PARS --> R_JSON
+            R_JSON --> REV
+            REV -.->|纠错指令| AUD
+            R_JSON --> CONS
+            CONS -.->|矛盾警告| AUD
+            AUD --> FINAL
+    </div>
+
+    <h3>2.3 异常检测工作流 (V6.7)</h3>
+    <div class="mermaid">
+        flowchart TD
+            S1[月度CSV数据] --> S2[年度画像聚合]
+            S2 --> S3[业务属性聚类]
+            S3 --> S4[Isolation Forest 类内检测]
+            S4 --> S5[Sigmoid 得分映射]
+            S5 --> S6[智能诊断引擎生成文本]
+            S6 --> S7[证据链穿透渲染:雷达图/负荷曲线/月度偏差/峰谷对比]
+            S7 --> S8[Playwright 高保真 PDF 导出]
+    </div>
+
+    <h2>3. 核心类和方法详解</h2>
+
+    <h3>3.1 <code>llm_client.py</code> (LLMClient)</h3>
+    <div class="module-summary">
+        负责 LLM API 的高可用性封装。支持从 <code>config.ini</code> 加载多个 API 配置，并使用循环器 (<code>itertools.cycle</code>) 实现失败即切换的策略。
+    </div>
+    
+    <h4>方法</h4>
+    <ul>
+        <li><span class="method-signature"><code>__init__(self, config_path="config.ini")</code></span>: 初始化客户端，加载所有 API 配置。</li>
+        <li><span class="method-signature"><code>_switch_to_next_api(self)</code></span>: 切换到列表中的下一个 API 配置，并执行等待。</li>
+        <li><span class="method-signature"><code>generate_completion(self, messages)</code></span>: 核心调用方法。使用循环尝试机制调用 LLM API。硬编码 <code>temperature=0.0</code>。</li>
+    </ul>
+
+    <h3>3.2 <code>data_manager.py</code> (DataManager)</h3>
+    <div class="module-summary">
+        系统的中央数据枢纽。负责文件路径管理、数据加载、知识库元数据同步和 Prompt 模板的存取。
+    </div>
+
+    <h4>方法</h4>
+    <ul>
+        <li><span class="method-signature"><code>_sync_kb_metadata(self)</code></span>: <strong>知识库维护核心。</strong> 比较文件系统和元数据，实现增删同步。</li>
+        <li><span class="method-signature"><code>get_all_kb_policies(self)</code></span>: 加载所有知识库文件内容，并将内容和元数据打包返回。CSV 文件会被转换为 Markdown 表格。</li>
+        <li><span class="method-signature"><code>get_monthly_input_data(...)</code></span>: 根据客户 ID 和月份，加载 <code>input_data</code> 目录下的所有输入文件。</li>
+    </ul>
+
+    <h3>3.3 <code>auditor_agent.py</code> (AuditorAgent)</h3>
+    <div class="module-summary">
+        所有智能体逻辑的实现者。负责 Prompt 构造、LLM 调用和报告的 JSON/Markdown 转换。
+    </div>
+
+    <h4>关键方法</h4>
+    <ul>
+        <li><span class="method-signature"><code>_perform_dynamic_rule_audit(...)</code></span>: <strong>动态规则引擎核心。</strong> 加载 <code>dynamic_rules.json</code> 中的 Python 脚本块，注入 DataFrame 和理论电价库上下文，实现 15+ 项深度审计逻辑。支持自然语言描述与代码块的关联执行。</li>
+        <li><span class="method-signature"><code>_parse_json_report(self, response)</code></span>: <strong>JSON 解析核心。</strong> 健壮地解析 LLM 返回的 JSON 字符串，支持自动清理 Markdown 围栏。</li>
+        <li><span class="method-signature"><code>perform_audit(...)</code></span>: <strong>审计入口。</strong> 根据 <code>audit_mode</code> 自动分发任务至 LLM 智能体或规则引擎。</li>
+        <li><span class="method-signature"><code>generate_summary_report(...)</code></span>: <strong>汇总逻辑。</strong> 在 RULE 模式下实现自动化的风险点归类与违规统计。</li>
+    </ul>
+
+    <h3>1.2 规则演进引擎架构（独立部署）</h3>
+    
+    <p><strong>端口</strong>：5001 | <strong>部署模式</strong>：独立服务器/局域网</p>
+    
+    <table>
+        <thead>
+            <tr>
+                <th data-label="模块文件">模块文件</th>
+                <th data-label="核心职责">核心职责</th>
+                <th data-label="主要机制/依赖">主要机制/依赖</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td data-label="模块文件"><code>web_app.py</code></td>
+                <td data-label="核心职责">Flask Web 应用（端口 5001），提供5阶段交互式规则开发界面</td>
+                <td data-label="主要依赖"><code>Flask</code>, <code>llm_client</code></td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>rule_evolver.py</code></td>
+                <td data-label="核心职责">命令行工具，快速生成规则的 CLI 版本</td>
+                <td data-label="主要依赖"><code>llm_client</code></td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>test_rule_evolution.py</code></td>
+                <td data-label="核心职责">沙盒测试工具，使用 <code>exec()</code> 验证生成的规则代码</td>
+                <td data-label="主要依赖"><code>pandas</code>, Python 沙盒环境</td>
+            </tr>
+            <tr>
+                <td data-label="模块文件"><code>knowledge_base/</code></td>
+                <td data-label="核心职责">本地规则库副本，独立维护</td>
+                <td data-label="主要依赖"><code>dynamic_rules.json</code> (10条基础规则)</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h4>设计原则</h4>
+    <ul>
+        <li>✅ <strong>完全独立</strong>：不依赖主审计系统的任何文件</li>
+        <li>✅ <strong>独立部署</strong>：可部署在不同的服务器或局域网</li>
+        <li>✅ <strong>本地存储</strong>：维护自己的 knowledge_base 副本</li>
+        <li>✅ <strong>手动同步</strong>：规则更新需人工审核后部署到主系统</li>
+    </ul>
+
+    <p><strong>详细部署说明：</strong>请参考 <code>rule_evolver_engine/DEPLOYMENT.md</code></p>
+
+    <h2>4. 智能体协作与报告规范</h2>
+
+    <h3>4.1 报告结构规范</h3>
+    <p>AuditorAgent 严格遵循以下流程确保报告可解析：</p>
+    <ol>
+        <li>AuditorAgent 构造 Prompt，强制 LLM 输出结构化 Markdown (基于 <code>AUDIT_USER_TASK</code>)。</li>
+        <li><code>_parse_markdown_report_to_json</code> 将 Markdown 解析为 JSON 字典。</li>
+        <li>JSON 字典用于后续的 ReviewAgent, ConsistencyAgent 和报告渲染。</li>
+    </ol>
+    <p><strong>开发注意：</strong> 报告的准确性依赖于 LLM 严格遵循 Prompt 中定义的 Markdown 结构。任何对 <code>AUDIT_USER_TASK</code> 的修改都必须同步更新 <code>_parse_markdown_report_to_json</code> 中的解析逻辑。</p>
+
+    <h3>4.2 字体与导出规范</h3>
+    <p>所有导出的报告必须统一使用 <strong>仿宋_GB2312</strong> 字体，以符合审计公文规范。</p>
+    <ul>
+        <li><strong>HTML 模板：</strong> 通过 CSS <code>font-family</code> 属性设置。</li>
+        <li><strong>Word 导出：</strong> 通过 <code>export_reports.py</code> 中的 <code>_set_font</code> 方法，利用 <code>docx.oxml.ns.qn</code> 设置东亚字体。</li>
+    </ul>
+
+    <h2>4.5 🆕 数据整理工具</h2>
+
+    <h3>4.5.1 工具概述</h3>
+    <p>系统提供 <code>convert_excel_to_csv.py</code> 工具，用于自动整理新获取的电费数据，支持 Excel + Word 混合数据源：</p>
+
+    <h4>支持的数据格式</h4>
+    <ul>
+        <li><strong>Excel文件</strong>：电费数据.xlsx、抄表信息.xlsx</li>
+        <li><strong>Word文件</strong>：复核单.doc（包含峰平谷电量信息）</li>
+        <li><strong>输出格式</strong>：标准CSV格式，符合系统26字段规范</li>
+    </ul>
+
+    <h4>核心功能</h4>
+    <ul>
+        <li>✅ <strong>智能DOC解析</strong>：自动从Word复核单提取峰平谷电量</li>
+        <li>✅ <strong>跨格式融合</strong>：Excel电费数据 + Word用电量 → 完整CSV</li>
+        <li>✅ <strong>批量处理</strong>：支持多客户、多月份一次性整理</li>
+        <li>✅ <strong>数据验证</strong>：确保所有字段符合系统要求</li>
+        <li>✅ <strong>向后兼容</strong>：不影响现有数据结构</li>
+    </ul>
+
+    <h3>4.5.2 使用方法</h3>
+
+    <h4>数据准备</h4>
+    <pre>项目根目录/
+└── 20260122原始数据/        # 原始数据文件夹
+    ├── 农业生产/            # 用电类型
+    │   └── 10月客户1-3电费数据/  # 月份+客户数据
+    │       ├── 客户1-3电费数据.xlsx  # Excel电费数据
+    │       ├── 客户1抄表信息.xlsx    # 抄表信息
+    │       └── 客户1复核单.doc       # Word复核单（电量）
+</pre>
+
+    <h4>执行整理</h4>
+    <pre>python convert_excel_to_csv.py</pre>
+
+    <h4>整理结果</h4>
+    <pre>input_data/
+├── 2025客户1/202510/
+│   ├── 202510.csv                    # 标准电费明细CSV
+│   ├── 用户档案.csv                   # 用户基本信息
+│   ├── 客户1抄表信息.csv              # 抄表数据参考
+│   ├── 客户1-3电费数据_原始数据.csv    # Excel备份
+│   └── 客户1复核单.doc                # DOC原件保留
+</pre>
+
+    <h3>4.5.3 技术实现</h3>
+
+    <h4>DOC文件解析算法</h4>
+    <div class="module-summary">
+        <p>使用pywin32库通过COM接口访问Word文档，智能提取峰平谷电量数值：</p>
+        <ul>
+            <li>清理控制字符和格式符号</li>
+            <li>基于关键词（峰/平/谷）匹配数值</li>
+            <li>验证数值合理性（1-1000000度范围）</li>
+            <li>分配给对应的时段类型</li>
+        </ul>
+    </div>
+
+    <h4>数据融合逻辑</h4>
+    <div class="module-summary">
+        <p>将Excel和Word数据源整合为完整的CSV记录：</p>
+        <ul>
+            <li>Excel提供：电费明细、用户基本信息</li>
+            <li>Word提供：峰平谷电量数据</li>
+            <li>输出：符合26字段规范的标准CSV</li>
+        </ul>
+    </div>
+
+    <h2>5. 测试与验证</h2>
+
+    <h3>5.1 系统验证状态</h3>
+    <div class="module-summary">
+        <p>本系统已通过<strong>完整的7层测试验证</strong>，确保生产就绪。所有测试结果详见项目根目录下的测试报告文档。</p>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>测试类型</th>
+                <th>状态</th>
+                <th>覆盖范围</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>真实场景测试</strong></td>
+                <td>✅ 通过</td>
+                <td>15个客户/月度组合，100%成功率</td>
+            </tr>
+            <tr>
+                <td><strong>阳性案例测试</strong></td>
+                <td>✅ 通过</td>
+                <td>5个虚拟异常场景，80%检出率</td>
+            </tr>
+            <tr>
+                <td><strong>边界情况测试</strong></td>
+                <td>✅ 通过</td>
+                <td>容量为0、单价极值等边界条件</td>
+            </tr>
+            <tr>
+                <td><strong>格式规范测试</strong></td>
+                <td>✅ 通过</td>
+                <td>字段名、数据类型验证</td>
+            </tr>
+            <tr>
+                <td><strong>API 一致性测试</strong></td>
+                <td>✅ 通过</td>
+                <td>LLM 客户端一致性验证</td>
+            </tr>
+            <tr>
+                <td><strong>Prompt 一致性测试</strong></td>
+                <td>✅ 通过</td>
+                <td>测试与生产环境核心约束100%一致</td>
+            </tr>
+            <tr>
+                <td><strong>可视化报告 V6.8 验证</strong></td>
+                <td>✅ 通过</td>
+                <td>8特征雷达图、全量导出、双版本PDF（标准/专业）</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p><strong>综合评分：</strong> 30/30 ⭐⭐⭐⭐⭐</p>
+
+    <h3>5.2 规则生成系统验证</h3>
+    
+    <h4>关键修复历程</h4>
+    <p>规则演进引擎经过以下关键修复和验证：</p>
+    
+    <ol>
+        <li><strong>中文字段名问题修复</strong>
+            <ul>
+                <li><strong>问题：</strong>LLM 生成的代码使用中文字段名（'审计项', '政策依据' 等）导致执行失败</li>
+                <li><strong>解决方案：</strong>在所有 Prompt 中添加英文字段名约束</li>
+                <li><strong>效果：</strong>代码生成成功率从 0% 提升到 100%</li>
+            </ul>
+        </li>
+        <li><strong>Prompt 一致性验证</strong>
+            <ul>
+                <li><strong>问题：</strong>测试环境和生产环境的 Prompt 可能不一致</li>
+                <li><strong>验证方法：</strong>逐段对比核心约束，确认英文字段名约束100%一致</li>
+                <li><strong>结论：</strong>测试完全有效，可信赖测试结果</li>
+            </ul>
+        </li>
+    </ol>
+
+    <h3>5.3 测试工具与报告</h3>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>文件名</th>
+                <th>用途</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><code>test_real_world_rule.py</code></td>
+                <td>真实场景端到端测试脚本</td>
+            </tr>
+            <tr>
+                <td><code>test_with_positive_cases.py</code></td>
+                <td>阳性案例检测能力测试</td>
+            </tr>
+            <tr>
+                <td><code>FINAL_TEST_REPORT.md</code></td>
+                <td>完整测试报告（含修复历程）</td>
+            </tr>
+            <tr>
+                <td><code>PROMPT_CONSISTENCY_VALIDATION.md</code></td>
+                <td>Prompt 一致性验证报告</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>5.4 生产就绪评估</h3>
+    
+    <div class="module-summary">
+        <p><strong>系统状态：</strong> ✅ <strong>生产就绪（Production Ready）</strong></p>
+        <p><strong>关键指标：</strong></p>
+        <ul>
+            <li>代码生成质量：优秀（100%成功率）</li>
+            <li>执行稳定性：优秀（15/15案例通过）</li>
+            <li>格式规范性：优秀（英文字段名约束有效）</li>
+            <li>异常检测能力：优秀（V6.7 深度证据链与 PDF 支持）</li>
+            <li>Prompt 一致性：优秀（核心约束100%一致）</li>
+        </ul>
+        <p><strong>风险评估：</strong></p>
+        <ul>
+            <li>技术风险：极低（核心约束一致性已验证）</li>
+            <li>格式风险：极低（字段名约束有效）</li>
+            <li>执行风险：极低（100%成功率）</li>
+        </ul>
+    </div>
+
+    <h2>6. 开发与维护注意事项</h2>
+
+    <h3>6.1 Prompt 修改规范</h3>
+    <p>如果需要修改 LLM 的 Prompt（例如 <code>AUDIT_USER_TASK</code>），必须：</p>
+    <ol>
+        <li>同步更新 <code>_parse_markdown_report_to_json</code> 中的解析逻辑</li>
+        <li>保持英文字段名约束不变（item, policy_basis, finding, conclusion, bill_value, calculated_value）</li>
+        <li>在测试环境和生产环境的所有 Prompt 中保持核心约束一致</li>
+        <li>运行完整的测试套件验证修改效果</li>
+    </ol>
+
+    <h3>6.2 规则引擎维护</h3>
+    <p>维护 <code>dynamic_rules.json</code> 时的注意事项：</p>
+    <ul>
+        <li>规则代码必须使用英文字段名输出到 <code>findings</code> 列表</li>
+        <li>使用 <code>profile.get()</code> 安全访问字典，避免 KeyError</li>
+        <li>使用预匹配的列名变量（如 <code>col_energy</code>）而非硬编码列名</li>
+        <li>在沙箱环境中测试新规则后再部署</li>
+    </ul>
+</div>
+
+<script>
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'default',
+        themeVariables: {
+            primaryColor: '#0056b3',
+            primaryTextColor: '#fff',
+            primaryBorderColor: '#0056b3',
+            lineColor: '#333',
+            secondaryColor: '#fff',
+            tertiaryColor: '#e1e1e1'
+        }
+    });
+</script>
+
+</body>
+</html>

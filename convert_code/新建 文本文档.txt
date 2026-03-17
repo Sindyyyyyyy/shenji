@@ -1,0 +1,326 @@
+import csv
+import os
+from datetime import datetime
+
+# 输入文件路径
+input_file = "input.csv"
+# 输出根目录
+output_root = "input"
+
+# 字段映射（保持不变）
+bill_fields_mapping = {
+    '开户用户名称': '用户',
+    '电量分段': '电量分段',
+    '丰枯类型': '丰枯类型',
+    '季节类型': '季节类型',
+    '时段类型': '时段类型',
+    '电量': '电量',
+    '代购交易电费电价': '代购（交易）电费电价',
+    '输配电费电价': '输配电费电价',
+    '电度电费': '电度电费',
+    '重大水利基金': '重大水利基金',
+    '大中型水库移民后期扶持资金': '大中型水库移民后期扶持资金',
+    '地方水库移民后期扶持资金': '地方水库移民后期扶持资金',
+    '可再生能源电价附加': '可再生能源电价附加',
+    '代购交易电费': '代购（交易）电费',
+    '输配电费': '输配电费',
+    '上网环节线损电费': '上网环节线损电费',
+    '系统运行费': '系统运行费',
+    '上网环节线损电费电价': '上网环节线损电费电价',
+    '系统运行费电价': '系统运行费电价',
+    '电价代码': '电价代码',
+    '电价版本': '电价版本',
+    '用电开始日期': '用电开始日期',
+    '用电结束日期': '用电结束日期',
+    '阶梯标准值': '阶梯标准值'
+}
+
+# 用户档案.csv字段映射
+profile_fields_mapping = {
+    '开户用户名称': '用户',
+    '计量点编号': '计量点序号',
+    '计量方式名称': '计量方式',
+    '开户用户类别名称': '用户类别',
+    '开户用电类别名称': '用电类别',
+    '阶梯类型': '阶梯类型',
+    '抄表周期名称': '抄表次数',
+    '电压等级名称': '电压等级',
+    '市场化属性分类': '市场化属性分类',
+    '计费电量': '计费电量',
+    '免费电量': '免费电量',
+    '有功总电量': '有功总电量',
+    '无功总电量': '无功总电量',
+    '有功变损电量': '有功变损电量',
+    '无功变损电量': '无功变损电量',
+    '退补电量': '退补电量',
+    '线损电量': '线损电量',
+    '总电费': '总电费',
+    '力调电费': '力调电费',
+    '基本电费': '基本电费',
+    '退补电费': '退补电费',
+    '基本电费计算方式': '基本电费计算方式',
+    '目录电价': '目录电价',
+    '代购电价名称': '代购电价名称',
+    '电度电费': '电度电费',
+    '代购交易电费': '代购电费',
+    '输配电费': '输配电费'
+}
+
+# 电费明细.csv目标字段顺序
+bill_fields_order = [
+    '用户', '电费年月', '计量点序号', '电量分段', '丰枯类型', '季节类型', '时段类型',
+    '电量', '代购（交易）电费电价', '输配电费电价', '电度电费', '重大水利基金',
+    '大中型水库移民后期扶持资金', '地方水库移民后期扶持资金', '可再生能源电价附加',
+    '代购（交易）电费', '输配电费', '上网环节线损电费', '系统运行费',
+    '上网环节线损电费电价', '系统运行费电价', '电价代码', '电价版本',
+    '用电开始日期', '用电结束日期', '阶梯标准值'
+]
+
+# 用户档案.csv目标字段顺序
+profile_fields_order = [
+    '用户', '电费年月', '计量点序号', '电费状态', '计量方式', '复核状态', '用户类别',
+    '用电类别', '阶梯类型', '抄表次数', '电压等级', '线路名称', '市场化属性分类',
+    '1.5倍电价标志', '表止码', '计费电量', '免费电量', '有功总电量', '无功总电量',
+    '有功变损电量', '无功变损电量', '退补电量', '线损电量', '总电费', '附加费合计',
+    '力调电费', '基本电费', '退补电费', '需求响应总电费', '电度电费', '电能电费',
+    '代购电费', '输配电费', '输配电费损益', '输配尖峰加价', '上网环节线损电费',
+    '系统运行费', '输配电价类别', '需量是否9折', '环境溢价电费', '年累计电量',
+    '基本电费计算方式', '输配电价', '目录电价', '代购电价名称', '尖电量', '峰电量',
+    '平电量', '谷电量'
+]
+
+# 处理BOM字符，标准化字段名
+def normalize_field_name(field_name):
+    """移除BOM字符和前后空格"""
+    if field_name:
+        return field_name.replace('\ufeff', '').strip()
+    return field_name
+
+def get_year_month(date_str):
+    """从日期字符串提取年月"""
+    try:
+        if date_str and date_str.strip():
+            # 尝试不同格式
+            for fmt in ['%Y-%m-%d %H:%M:%S.%f', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d']:
+                try:
+                    start_date = datetime.strptime(date_str, fmt)
+                    return start_date.strftime('%Y%m')
+                except ValueError:
+                    continue
+    except:
+        pass
+    return '202507'  # 默认值
+
+def process_large_csv():
+    """流式处理大型CSV文件"""
+    print(f"开始处理文件: {input_file}")
+    
+    # 获取文件大小用于进度提示
+    file_size = os.path.getsize(input_file) / (1024 * 1024)  # MB
+    print(f"文件大小: {file_size:.2f} MB")
+    
+    # 用于存储用户-月份的数据缓存
+    user_monthly_cache = {}  # 格式: {key: {'rows': [], 'stats': {...}}}
+    
+    # 打开输入文件
+    with open(input_file, 'r', encoding='utf-8-sig') as f:  # 使用utf-8-sig自动处理BOM
+        reader = csv.DictReader(f)
+        headers = [normalize_field_name(h) for h in reader.fieldnames]
+        print("CSV文件表头(前10个):", headers[:10])
+        
+        row_count = 0
+        batch_size = 10000  # 每批处理的行数
+        
+        # 逐行处理数据
+        for row in reader:
+            row_count += 1
+            
+            # 标准化行数据
+            normalized_row = {}
+            for key, value in row.items():
+                normalized_key = normalize_field_name(key)
+                normalized_row[normalized_key] = value
+            
+            # 获取用户名称
+            user_name = normalized_row.get('开户用户名称', normalized_row.get('用户', '未知用户'))
+            
+            # 获取年月
+            start_date_str = normalized_row.get('用电开始日期', '')
+            year_month = get_year_month(start_date_str)
+            
+            # 构建缓存键
+            cache_key = (user_name, year_month)
+            
+            # 初始化缓存
+            if cache_key not in user_monthly_cache:
+                user_monthly_cache[cache_key] = {
+                    'rows': [],
+                    'stats': {
+                        '尖电量': 0.0,
+                        '峰电量': 0.0,
+                        '平电量': 0.0,
+                        '谷电量': 0.0,
+                        '总电度电费': 0.0,
+                        '总代购交易电费': 0.0,
+                        '总输配电费': 0.0,
+                        '总上网环节线损电费': 0.0,
+                        '总系统运行费': 0.0
+                    }
+                }
+            
+            # 添加到缓存
+            user_monthly_cache[cache_key]['rows'].append(normalized_row)
+            
+            # 更新统计
+            stats = user_monthly_cache[cache_key]['stats']
+            try:
+                时段类型 = normalized_row.get('时段类型', '')
+                电量 = float(normalized_row.get('电量', '0') or 0)
+                电度电费 = float(normalized_row.get('电度电费', '0') or 0)
+                代购交易电费 = float(normalized_row.get('代购交易电费', '0') or 0)
+                输配电费 = float(normalized_row.get('输配电费', '0') or 0)
+                上网环节线损电费 = float(normalized_row.get('上网环节线损电费', '0') or 0)
+                系统运行费 = float(normalized_row.get('系统运行费', '0') or 0)
+                
+                if 时段类型 == '尖峰':
+                    stats['尖电量'] += 电量
+                elif 时段类型 == '峰':
+                    stats['峰电量'] += 电量
+                elif 时段类型 == '平':
+                    stats['平电量'] += 电量
+                elif 时段类型 == '谷':
+                    stats['谷电量'] += 电量
+                
+                stats['总电度电费'] += 电度电费
+                stats['总代购交易电费'] += 代购交易电费
+                stats['总输配电费'] += 输配电费
+                stats['总上网环节线损电费'] += 上网环节线损电费
+                stats['总系统运行费'] += 系统运行费
+            except (ValueError, TypeError) as e:
+                print(f"警告: 第{row_count}行数据处理出错: {e}")
+            
+            # 每处理batch_size行输出一次进度
+            if row_count % batch_size == 0:
+                print(f"已处理 {row_count} 行数据...")
+                # 每处理10万行，将缓存的数据写入文件并清空
+                if row_count % 100000 == 0:
+                    flush_cache(user_monthly_cache)
+                    user_monthly_cache.clear()
+        
+        print(f"数据读取完成，共 {row_count} 行")
+    
+    # 最后处理剩余的缓存数据
+    print("正在生成输出文件...")
+    flush_cache(user_monthly_cache)
+    
+    print(f"转换完成！共处理 {len(user_monthly_cache)} 个用户-月份组合的数据")
+    print(f"转换结果保存在 {output_root} 目录中")
+
+def flush_cache(cache):
+    """将缓存数据写入文件"""
+    for (user_name, year_month), data in cache.items():
+        # 构建用户文件夹路径
+        user_folder = os.path.join(output_root, user_name)
+        month_folder = os.path.join(user_folder, year_month)
+        
+        # 创建文件夹
+        os.makedirs(month_folder, exist_ok=True)
+        
+        # 生成电费明细文件
+        bill_file = os.path.join(month_folder, f'{year_month}.csv')
+        
+        # 判断文件是否存在，决定是否写入标题
+        file_exists = os.path.isfile(bill_file)
+        
+        with open(bill_file, 'a', newline='', encoding='utf-8') as f:  # 使用追加模式
+            writer = csv.DictWriter(f, fieldnames=bill_fields_order)
+            
+            if not file_exists:
+                writer.writeheader()
+            
+            for row in data['rows']:
+                # 构建目标格式的行
+                bill_row = {'电费年月': year_month}
+                
+                # 设置计量点序号
+                bill_row['计量点序号'] = row.get('计量点编号', '1')
+                
+                # 映射字段
+                for new_field, target_field in bill_fields_mapping.items():
+                    bill_row[target_field] = row.get(new_field, '')
+                
+                # 填充缺失字段
+                for field in bill_fields_order:
+                    if field not in bill_row:
+                        bill_row[field] = ''
+                
+                writer.writerow(bill_row)
+        
+        # 生成用户档案文件（每个月份只生成一次）
+        profile_file = os.path.join(month_folder, '用户档案.csv')
+        file_exists = os.path.isfile(profile_file)
+        
+        # 如果文件已存在，跳过（避免重复）
+        if not file_exists and data['rows']:
+            with open(profile_file, 'w', newline='', encoding='utf-8') as f:
+                writer = csv.DictWriter(f, fieldnames=profile_fields_order)
+                writer.writeheader()
+                
+                # 使用第一条记录作为基础
+                row = data['rows'][0]
+                profile_row = {
+                    '用户': user_name,
+                    '电费年月': year_month,
+                    '计量点序号': row.get('计量点编号', '1'),
+                    '电费状态': '电费发行',
+                    '复核状态': '',
+                    '线路名称': '',
+                    '1.5倍电价标志': '否',
+                    '表止码': '',
+                    '附加费合计': '',
+                    '需求响应总电费': '',
+                    '电能电费': '',
+                    '输配电费损益': '',
+                    '输配尖峰加价': '',
+                    '输配电价类别': '两部制',
+                    '需量是否9折': '否',
+                    '环境溢价电费': '',
+                    '年累计电量': '',
+                    '输配电价': ''
+                }
+                
+                # 映射字段
+                for new_field, target_field in profile_fields_mapping.items():
+                    profile_row[target_field] = row.get(new_field, '')
+                
+                # 填充统计数据
+                stats = data['stats']
+                profile_row.update({
+                    '尖电量': stats['尖电量'],
+                    '峰电量': stats['峰电量'],
+                    '平电量': stats['平电量'],
+                    '谷电量': stats['谷电量'],
+                    '电度电费': stats['总电度电费'],
+                    '代购电费': stats['总代购交易电费'],
+                    '输配电费': stats['总输配电费'],
+                    '上网环节线损电费': stats['总上网环节线损电费'],
+                    '系统运行费': stats['总系统运行费'],
+                    '电能电费': stats['总电度电费'] + stats['总代购交易电费'] + stats['总输配电费']
+                })
+                
+                # 填充缺失字段
+                for field in profile_fields_order:
+                    if field not in profile_row:
+                        profile_row[field] = ''
+                
+                writer.writerow(profile_row)
+
+if __name__ == "__main__":
+    try:
+        process_large_csv()
+    except MemoryError:
+        print("内存不足，尝试减小批处理大小...")
+        # 如果还是内存不足，可以进一步优化
+        # 这里可以添加更激进的内存优化策略
+    except Exception as e:
+        print(f"处理过程中出错: {e}")

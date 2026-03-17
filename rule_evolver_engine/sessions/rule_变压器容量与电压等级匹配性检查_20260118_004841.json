@@ -1,0 +1,6 @@
+{
+  "name": "变压器容量与电压等级匹配性检查",
+  "description": "检查用户申报的变压器容量与电压等级是否符合国家/行业常见配置逻辑（如10kV系统常见配1000kVA及以下，35kV可配更大容量），发现明显不匹配时标记异常。",
+  "priority": 75,
+  "code": "try:\n    cap_num = parse_number(capacity)\n    volt_num = parse_number(voltage)\n    \n    # 基于典型工程配置设定合理区间（单位：kVA）\n    if volt_num <= 1:\n        max_capacity = 250.0\n    elif volt_num <= 10:\n        max_capacity = 1000.0\n    elif volt_num <= 35:\n        max_capacity = 6300.0\n    elif volt_num <= 110:\n        max_capacity = 20000.0\n    else:\n        max_capacity = float('inf')\n    \n    if cap_num > max_capacity:\n        findings.append({\n            'check_item': '变压器容量与电压等级匹配性',\n            'status': '异常',\n            'description': f'申报电压等级为{voltage}（{volt_num}kV），但变压器容量为{capacity}（{cap_num}kVA），超出该电压等级典型配置上限（{max_capacity}kVA），可能存在虚报容量或接线异常。'\n        })\n    else:\n        findings.append({\n            'check_item': '变压器容量与电压等级匹配性',\n            'status': '正常',\n            'description': f'申报电压等级{voltage}与容量{capacity}在工程配置范围内，符合常规匹配逻辑。'\n        })\nexcept Exception as e:\n    findings.append({\n        'check_item': '变压器容量与电压等级匹配性',\n        'status': '异常',\n        'description': f'因数据格式错误无法解析容量或电压值：{str(e)}。请核查capacity={repr(capacity)}、voltage={repr(voltage)}是否为有效字符串或数值。'\n    })"
+}

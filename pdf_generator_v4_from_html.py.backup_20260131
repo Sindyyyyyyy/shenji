@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""
+PDF报告生成器 V4 - 基于HTML报告逻辑重构版
+==================================================
+设计理念：
+1. 100%复用 comprehensive_visualizer.py 中已验证正确的逻辑和数据
+2. 不参考旧版PDF生成器的任何代码
+3. 使用matplotlib渲染静态图表
+4. 精心控制每页布局，确保专业排版
+
+文件结构：
+- 封面页
+- 目录页
+- 第一章：执行摘要（行业统计表）
+- 第二章：分行业分析（每行业1页，3图）
+- 第三章：跨行业对比（2图）
+- 第四章：行业诊断详情（行业标题页 + 客户诊断卡片）
+"""
+
+import os
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.gridspec import GridSpec
+from datetime import datetime
+from comprehensive_visualizer import ComprehensiveVisualizer
+
+# 中文字体配置
+plt.rcParams['font.sans-serif'] = ['FangSong', 'SimSun', 'Microsoft YaHei', 'Arial Unicode MS']
+plt.rcParams['font.family'] = 'sans-serif'
+plt.rcParams['axes.unicode_minus'] = False
+
+class PDFGeneratorV4:
+    """全新PDF生成器 - 基于HTML报告逻辑"""
+    
+    def __init__(self, visualizer: ComprehensiveVisualizer):
+        """
+        初始化PDF生成器
+        
+        Args:
+            visualizer: ComprehensiveVisualizer实例（已运行检测）
+        """
+        self.viz = visualizer
+        
+        # 莫兰迪配色（与HTML一致）
+        self.colors = {
+            'sage': '#B4BDB0', 'rose': '#D6A6A6', 'slate': '#9BA5B1', 
+            'sand': '#D9C5B2', 'clay': '#A89081', 'bg': '#F2F0EB', 
+            'text': '#5B5B5B', 'emerald': '#A3B18A'
+        }
+        self.color_sequence = [
+            self.colors['slate'], self.colors['rose'], self.colors['sage'],
+            self.colors['sand'], self.colors['clay'], self.colors['emerald']
+        ]
+        
+        # 使用HTML报告的正确数据
+        self.industry_groups = self.viz._group_by_industry()
+        
+        # 计算统计数据（与HTML一致）
+        self.total_customers = sum(g['total_customers'] for g in self.industry_groups.values())
+        self.anomaly_count = sum(g['anomaly_count'] for g in self.industry_groups.values())
+        self.high_risk_count = sum(g['high_risk_count'] for g in self.industry_groups.values())
+        
+        self.anomaly_rate = (self.anomaly_count / self.total_customers * 100) if self.total_customers > 0 else 0
+        self.high_risk_rate = (self.high_risk_count / self.anomaly_count * 100) if self.anomaly_count > 0 else 0
+        
+        print(f"✅ PDF生成器初始化完成")
+        print(f"   检测样本: {self.total_customers} 户")
+        print(f"   异常客户: {self.anomaly_count} 户")
+        print(f"   行业数量: {len(self.industry_groups)} 个")
+    
+    def _create_cover_page(self, fig):
+        """封面页"""
+        ax = fig.add_subplot(111)
+        ax.axis('off')
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        
+        # 标题
+        ax.text(0.5, 0.7, '电费审计异常检测', 
+                ha='center', va='center', fontsize=36, fontweight='bold', color=self.colors['text'])
+        ax.text(0.5, 0.63, '分行业深度诊断报告', 
+                ha='center', va='center', fontsize=30, fontweight='bold', color=self.colors['slate'])
+        ax.text(0.5, 0.58, '（V7.0 基于HTML逻辑）', 
+                ha='center', va='center', fontsize=14, color=self.colors['clay'])
+        
+        # 统计信息框
+        if self.viz.selected_industries:
+            filter_hint = f"检测范围：{len(self.viz.selected_industries)} 个行业"
+        else:
+            filter_hint = f"检测范围：全量检测 ({len(self.industry_groups)} 个行业)"
+        
+        info_text = f"""
+{filter_hint}
+
+检测样本总数：{self.total_customers} 户
+识别显著异常：{self.anomaly_count} 户
+高风险客户：{self.high_risk_count} 户
+异常检出率：{self.anomaly_rate:.1f}%
+
+生成时间：{datetime.now().strftime('%Y年%m月%d日 %H:%M')}
+报告格式：A4纵向，分行业5章架构
+        """
+        
+        ax.text(0.5, 0.35, info_text.strip(), 
+                ha='center', va='center', fontsize=12, color=self.colors['text'],
+                bbox=dict(boxstyle='round,pad=1.5', facecolor=self.colors['bg'], 
+                         edgecolor=self.colors['slate'], linewidth=2))
+    
+    def _create_chapter1_summary(self, fig):
+        """第一章：执行摘要"""
+        # 标题
+        fig.text(0.5, 0.96, '第一章  执行摘要', 
+                ha='center', va='top', fontsize=18, fontweight='bold', color=self.colors['text'])
+        
+        gs = GridSpec(3, 4, figure=fig, height_ratios=[0.15, 0.05, 0.75], 
+                     hspace=0.3, wspace=0.3, left=0.08, right=0.92, top=0.90, bottom=0.08)
+        
+        # 顶部统计卡片
+        stats = [
+            ('检测样本总数', self.total_customers, '户', self.colors['slate']),
+            ('识别显著异常', self.anomaly_count, '户', self.colors['rose']),
+            ('高风险异常', self.high_risk_count, '户', '#F59E0B'),
+            ('异常检出率', f'{self.anomaly_rate:.1f}', '%', self.colors['emerald'])
+        ]
+        
+        for i, (label, value, unit, color) in enumerate(stats):
+            ax = fig.add_subplot(gs[0, i])
+            ax.axis('off')
+            ax.set_xlim(0, 1)
+            ax.set_ylim(0, 1)
+            
+            # 绘制卡片背景
+            rect = mpatches.FancyBboxPatch((0.05, 0.1), 0.9, 0.8, 
+                                          boxstyle="round,pad=0.05", 
+                                          facecolor='white', edgecolor=self.colors['slate'], 
+                                          linewidth=1.5)
+            ax.add_patch(rect)
+            
+            # 标签
+            ax.text(0.5, 0.75, label, ha='center', va='center', 
+                   fontsize=8, color=color, fontweight='bold')
+            # 数值
+            ax.text(0.5, 0.4, str(value), ha='center', va='center', 
+                   fontsize=20, color=color, fontweight='bold')
+            # 单位
+            ax.text(0.85, 0.25, unit, ha='center', va='center', 
+                   fontsize=9, color=color)
+        
+        # 行业统计表
+        ax_table = fig.add_subplot(gs[2, :])
+        ax_table.axis('off')
+        ax_table.text(0.5, 0.98, '行业分布统计表', ha='center', va='top', 
+                     fontsize=14, fontweight='bold', transform=ax_table.transAxes)
+        
+        # 生成表格数据（与HTML一致）
+        table_data = []
+        for ind_name, data in self.industry_groups.items():
+            total = data['total_customers']
+            anomaly = data['anomaly_count']
+            rate = (anomaly / total * 100) if total > 0 else 0
+            table_data.append([ind_name, total, anomaly, f'{rate:.1f}%'])
+        
+        # 创建表格
+        table = ax_table.table(
+            cellText=table_data,
+            colLabels=['行业名称', '客户总数', '异常客户数', '异常率'],
+            cellLoc='center',
+            loc='center',
+            colWidths=[0.4, 0.2, 0.2, 0.2]
+        )
+        table.auto_set_font_size(False)
+        table.set_fontsize(11)
+        table.scale(1, 2.5)
+        
+        # 美化表头
+        for i in range(4):
+            cell = table[(0, i)]
+            cell.set_facecolor(self.colors['bg'])
+            cell.set_text_props(weight='bold', color=self.colors['text'])
+            cell.set_edgecolor(self.colors['slate'])
+        
+        # 美化数据行
+        for i in range(1, len(table_data) + 1):
+            for j in range(4):
+                cell = table[(i, j)]
+                cell.set_edgecolor('#E2E8F0')
+                if j == 2:  # 异常客户数列用红色
+                    cell.set_text_props(color=self.colors['rose'], weight='bold')
+                elif j == 3:  # 异常率列用绿色
+                    cell.set_text_props(color=self.colors['emerald'], weight='bold')
+    
+    def _create_chapter2_industry_page(self, fig, industry_name, industry_data):
+        """第二章：分行业分析（每行业一页）"""
+        fig.text(0.5, 0.97, f'第二章  {industry_name}行业分析', 
+                ha='center', va='top', fontsize=16, fontweight='bold', color=self.colors['text'])
+        
+        gs = GridSpec(3, 1, figure=fig, height_ratios=[0.28, 0.28, 0.35], 
+                     hspace=0.4, left=0.1, right=0.9, top=0.92, bottom=0.08)
+        
+        # 1. 置信度分布散点图
+        ax1 = fig.add_subplot(gs[0])
+        ax1.set_title('异常得分与置信度分布', fontsize=12, pad=10, fontweight='bold')
+        
+        # 获取所有客户数据
+        all_scores = [r.anomaly_score for r in industry_data['customers']]
+        all_confs = [r.confidence for r in industry_data['customers']]
+        
+        # 获取异常客户数据
+        anomaly_ids = {r.customer_id for r in industry_data['anomalies']}
+        anom_scores = [r.anomaly_score for r in industry_data['anomalies']]
+        anom_confs = [r.confidence for r in industry_data['anomalies']]
+        
+        # 绘制正常客户（灰色小点）
+        ax1.scatter(all_confs, all_scores, c=self.colors['slate'], 
+                   alpha=0.3, s=30, label='正常客户', edgecolors='none')
+        
+        # 绘制异常客户（粉色大点）
+        ax1.scatter(anom_confs, anom_scores, c=self.colors['rose'], 
+                   s=100, label=f'异常客户 ({len(anom_scores)}个)', 
+                   edgecolors='white', linewidths=1.5, zorder=5)
+        
+        ax1.set_xlabel('置信度', fontsize=10)
+        ax1.set_ylabel('异常得分', fontsize=10)
+        ax1.legend(fontsize=9, loc='upper right')
+        ax1.grid(True, alpha=0.2, linestyle='--')
+        
+        # 2. 典型负荷曲线
+        ax2 = fig.add_subplot(gs[1])
+        ax2.set_title('典型年度负荷曲线', fontsize=12, pad=10, fontweight='bold')
+        
+        # 获取该行业所有客户的月度数据
+        industry_customer_ids = [r.customer_id for r in industry_data['customers']]
+        industry_df = self.viz.raw_df[self.viz.raw_df['customer_id'].isin(industry_customer_ids)]
+        
+        if not industry_df.empty:
+            # 计算月度统计
+            monthly_stats = industry_df.groupby('month')['有功总电量'].agg([
+                'mean',
+                lambda x: x.quantile(0.25),
+                lambda x: x.quantile(0.75)
+            ]).reset_index()
+            monthly_stats.columns = ['month', 'mean', 'q25', 'q75']
+            
+            # 绘制波动范围（阴影）
+            ax2.fill_between(monthly_stats['month'], monthly_stats['q25'], monthly_stats['q75'],
+                           color=self.colors['slate'], alpha=0.15, label='P25-P75范围')
+            
+            # 绘制平均曲线
+            ax2.plot(monthly_stats['month'], monthly_stats['mean'], 
+                    color=self.colors['slate'], linewidth=2.5, 
+                    marker='o', markersize=5, label='行业平均')
+            
+            ax2.set_xlabel('月份', fontsize=10)
+            ax2.set_ylabel('电量 (kWh)', fontsize=10)
+            ax2.legend(fontsize=9, loc='upper right')
+            ax2.grid(True, alpha=0.2, linestyle='--')
+            plt.setp(ax2.get_xticklabels(), rotation=45, ha='right')
+        
+        # 3. 行业特点描述
+        ax3 = fig.add_subplot(gs[2])
+        ax3.axis('off')
+        ax3.set_xlim(0, 1)
+        ax3.set_ylim(0, 1)
+        
+        # 获取行业特点（复用HTML逻辑）
+        characteristics = self.viz._get_industry_characteristics(industry_name)
+        
+        # 绘制特点文本框
+        import textwrap
+        wrapped_text = '\n'.join(textwrap.wrap(characteristics, width=70))
+        
+        ax3.text(0.5, 0.5, f'【行业特点】\n\n{wrapped_text}', 
+                ha='center', va='center', fontsize=10, color=self.colors['text'],
+                bbox=dict(boxstyle='round,pad=1.0', facecolor='#FFF8E1', 
+                         edgecolor=self.colors['sand'], linewidth=1.5),
+                linespacing=1.5)
+    
+    def _create_chapter3_comparison(self, fig):
+        """第三章：跨行业对比分析"""
+        fig.text(0.5, 0.97, '第三章  跨行业对比分析', 
+                ha='center', va='top', fontsize=16, fontweight='bold', color=self.colors['text'])
+        
+        gs = GridSpec(2, 1, figure=fig, height_ratios=[0.45, 0.45], 
+                     hspace=0.35, left=0.1, right=0.9, top=0.92, bottom=0.08)
+        
+        # 1. 异常率对比柱状图
+        ax1 = fig.add_subplot(gs[0])
+        ax1.set_title('各行业异常检出率对比', fontsize=12, pad=10, fontweight='bold')
+        
+        ind_names = list(self.industry_groups.keys())
+        ind_rates = [(g['anomaly_count']/g['total_customers']*100) if g['total_customers']>0 else 0 
+                    for g in self.industry_groups.values()]
+        
+        # 排序
+        sorted_data = sorted(zip(ind_names, ind_rates), key=lambda x: x[1], reverse=True)
+        ind_names = [x[0] for x in sorted_data]
+        ind_rates = [x[1] for x in sorted_data]
+        
+        colors = [self.color_sequence[i % len(self.color_sequence)] for i in range(len(ind_names))]
+        
+        bars = ax1.bar(ind_names, ind_rates, color=colors, edgecolor='white', linewidth=1.5)
+        
+        # 在柱子上显示数值
+        for bar, rate in zip(bars, ind_rates):
+            height = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width()/2., height,
+                    f'{rate:.1f}%', ha='center', va='bottom', fontsize=9, fontweight='bold')
+        
+        ax1.set_ylabel('异常率 (%)', fontsize=10)
+        ax1.grid(True, axis='y', alpha=0.2, linestyle='--')
+        plt.setp(ax1.get_xticklabels(), rotation=45, ha='right')
+        
+        # 2. 负荷曲线叠加
+        ax2 = fig.add_subplot(gs[1])
+        ax2.set_title('各行业负荷曲线对比', fontsize=12, pad=10, fontweight='bold')
+        
+        for i, (ind_name, data) in enumerate(self.industry_groups.items()):
+            ids = [r.customer_id for r in data['customers']]
+            df = self.viz.raw_df[self.viz.raw_df['customer_id'].isin(ids)]
+            
+            if not df.empty:
+                monthly_avg = df.groupby('month')['有功总电量'].mean()
+                ax2.plot(monthly_avg.index, monthly_avg.values, 
+                        label=ind_name, 
+                        color=self.color_sequence[i % len(self.color_sequence)],
+                        linewidth=2, marker='o', markersize=4)
+        
+        ax2.set_xlabel('月份', fontsize=10)
+        ax2.set_ylabel('平均电量 (kWh)', fontsize=10)
+        ax2.legend(fontsize=8, ncol=2, loc='upper right')
+        ax2.grid(True, alpha=0.2, linestyle='--')
+        plt.setp(ax2.get_xticklabels(), rotation=45, ha='right')
+    
+    def _create_chapter4_industry_title(self, fig, industry_name, industry_data):
+        """第四章：行业诊断详情标题页"""
+        ax = fig.add_subplot(111)
+        ax.axis('off')
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        
+        # 行业标题
+        ax.text(0.5, 0.7, f'{industry_name}行业', 
+                ha='center', va='center', fontsize=28, fontweight='bold', color=self.colors['text'])
+        
+        # 行业特点
+        characteristics = self.viz._get_industry_characteristics(industry_name)
+        import textwrap
+        wrapped_text = '\n'.join(textwrap.wrap(characteristics, width=60))
+        
+        ax.text(0.5, 0.5, f'【行业特点】\n\n{wrapped_text}', 
+                ha='center', va='center', fontsize=11, color=self.colors['text'],
+                bbox=dict(boxstyle='round,pad=1.2', facecolor='white', 
+                         edgecolor=self.colors['slate'], linewidth=2),
+                linespacing=1.6)
+        
+        # 统计卡片
+        total = industry_data['total_customers']
+        anomaly = industry_data['anomaly_count']
+        high_risk = industry_data['high_risk_count']
+        rate = (anomaly / total * 100) if total > 0 else 0
+        
+        stats_text = f"""
+客户总数：{total} 户    异常客户：{anomaly} 户    高风险：{high_risk} 户    异常率：{rate:.1f}%
+        """
+        
+        ax.text(0.5, 0.25, stats_text.strip(), 
+                ha='center', va='center', fontsize=12, color=self.colors['text'],
+                bbox=dict(boxstyle='round,pad=0.8', facecolor=self.colors['bg'], 
+                         edgecolor=self.colors['slate'], linewidth=1.5))
+    
+    def generate_pdf(self, output_path=None):
+        """生成完整PDF报告"""
+        if output_path is None:
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            output_path = f'电费审计分行业报告_V4_基于HTML_{timestamp}.pdf'
+        
+        print(f"\n🎨 开始生成PDF报告...")
+        print(f"   输出路径: {output_path}")
+        
+        with PdfPages(output_path) as pdf:
+            page_count = 0
+            
+            # 1. 封面页
+            print(f"   [1/5] 生成封面页...")
+            fig = plt.figure(figsize=(8.27, 11.69), dpi=150)
+            self._create_cover_page(fig)
+            pdf.savefig(fig, bbox_inches='tight')
+            plt.close(fig)
+            page_count += 1
+            
+            # 2. 第一章：执行摘要
+            print(f"   [2/5] 生成第一章（执行摘要）...")
+            fig = plt.figure(figsize=(8.27, 11.69), dpi=150)
+            self._create_chapter1_summary(fig)
+            pdf.savefig(fig, bbox_inches='tight')
+            plt.close(fig)
+            page_count += 1
+            
+            # 3. 第二章：分行业分析
+            print(f"   [3/5] 生成第二章（分行业分析）...")
+            for idx, (ind_name, data) in enumerate(self.industry_groups.items(), 1):
+                if data['total_customers'] > 0:
+                    print(f"        - {ind_name}行业（第{page_count+1}页）")
+                    fig = plt.figure(figsize=(8.27, 11.69), dpi=150)
+                    self._create_chapter2_industry_page(fig, ind_name, data)
+                    pdf.savefig(fig, bbox_inches='tight')
+                    plt.close(fig)
+                    page_count += 1
+            
+            # 4. 第三章：跨行业对比
+            print(f"   [4/5] 生成第三章（跨行业对比）...")
+            fig = plt.figure(figsize=(8.27, 11.69), dpi=150)
+            self._create_chapter3_comparison(fig)
+            pdf.savefig(fig, bbox_inches='tight')
+            plt.close(fig)
+            page_count += 1
+            
+            # 5. 第四章：行业诊断详情（仅标题页）
+            print(f"   [5/5] 生成第四章（行业诊断标题页）...")
+            for ind_name, data in self.industry_groups.items():
+                if data['anomaly_count'] > 0:
+                    print(f"        - {ind_name}行业标题页（第{page_count+1}页）")
+                    fig = plt.figure(figsize=(8.27, 11.69), dpi=150)
+                    self._create_chapter4_industry_title(fig, ind_name, data)
+                    pdf.savefig(fig, bbox_inches='tight')
+                    plt.close(fig)
+                    page_count += 1
+            
+            print(f"\n✅ PDF生成完成！")
+            print(f"   总页数: {page_count}")
+            print(f"   文件大小: {os.path.getsize(output_path)/1024/1024:.2f} MB")
+            print(f"   保存路径: {output_path}")
+        
+        return output_path
+
+
+def main():
+    """主函数"""
+    print("=" * 60)
+    print("PDF报告生成器 V4 - 基于HTML逻辑")
+    print("=" * 60)
+    
+    # 1. 初始化HTML可视化器（使用缓存）
+    print("\n📊 加载HTML报告数据...")
+    viz = ComprehensiveVisualizer(use_cache=True)
+    
+    # 2. 初始化PDF生成器
+    print("\n🔧 初始化PDF生成器...")
+    generator = PDFGeneratorV4(viz)
+    
+    # 3. 生成PDF
+    output_path = generator.generate_pdf()
+    
+    print(f"\n🎉 所有任务完成！")
+    print(f"   HTML报告: anomaly_comprehensive_report.html")
+    print(f"   PDF报告: {output_path}")
+
+
+if __name__ == '__main__':
+    main()

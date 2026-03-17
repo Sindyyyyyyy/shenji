@@ -1,0 +1,129 @@
+{
+  "广东省 第三监管周期输配电价表P020230515609052875117.md": {
+    "description": "新发现的文件 广东省 第三监管周期输配电价表P020230515609052875117.md。",
+    "applicable_types": [
+      "未知"
+    ],
+    "is_mandatory": false,
+    "is_filterable": true,
+    "usage_tier": "disabled",
+    "is_selector_input": false
+  },
+  "广州市电价价目表.md": {
+    "description": "居民生活和农业生产用电的目录电价。",
+    "applicable_types": [
+      "居民",
+      "农业"
+    ],
+    "is_mandatory": false,
+    "is_filterable": true,
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "特殊行业电费规则.md": {
+    "description": "用于判断某个用于是否存在特殊政策，列举了所有特殊情况。",
+    "applicable_types": [
+      "特殊行业，电动汽车充电桩"
+    ],
+    "is_mandatory": false,
+    "is_filterable": true,
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "国家发展改革委关于第三监管周期省级电网输配电价及有关事项的通知.md": {
+    "description": "判断工商业或大工业用户的单一制或两部制用电。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "disabled",
+    "is_selector_input": false
+  },
+  "广东省发展改革委关于进一步完善我省峰谷分时电价政策有关问题的通知.md": {
+    "description": "判断工商业或大工业用户的单一制或两部制用电。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "disabled",
+    "is_selector_input": false
+  },
+  "2025年9月代理购电价格.md": {
+    "description": "适用于2025年9月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "2025年7月代理购电价格.md": {
+    "description": "适用于2025年7月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "2024年3月代理购电价格.md": {
+    "description": "适用于2024年3月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "2024年2月代理购电价格.md": {
+    "description": "适用于2024年2月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "2024年1月代理购电价格.md": {
+    "description": "适用于2024年1月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "2024年5月代理购电价格.md": {
+    "description": "适用于2024年5月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "2025年8月代理购电价格.md": {
+    "description": "适用于2025年8月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "2025年6月代理购电价格.md": {
+    "description": "适用于2025年6月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "2024年4月代理购电价格.md": {
+    "description": "适用于2024年4月的工商业用户。",
+    "applicable_types": [
+      "工商业，大工业"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  },
+  "动态规则生成说明书.md": {
+    "description": "新上传的政策文件 动态规则生成说明书.md，请编辑描述和适用类型。",
+    "applicable_types": [
+      "未知"
+    ],
+    "usage_tier": "optional",
+    "is_selector_input": false
+  }
+}
